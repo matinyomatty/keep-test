@@ -377,8 +377,12 @@ function startListeners() {
     const onErr = e => { console.warn(e); if (e.code === 'permission-denied') toast('⚠️ Access problem: ' + friendlyErr(e), 'err'); };
     const L = (q, fn) => S.listeners.push(q.onSnapshot(fn, onErr));
 
+    let outGen = null;   // "Sign out all tills": the owner raises settings.signOutGen; every other till signs out
     L(tRef(), s => {
         S.tenantInfo = s.data() || {};
+        const g = Number((S.tenantInfo.settings || {}).signOutGen) || 0;
+        if (outGen === null || s.metadata.hasPendingWrites) outGen = g;
+        else if (g > outGen && !isAdmin()) { rejectLogin('The owner signed out all tills. Sign in again with your PIN.'); return; }
         if (subState(S.tenantInfo).locked) { showLocked(); return; }
         renderShopName(); renderNotices(); renderSellerTools(); applyServiceMode(); renderPOS(); if ($('page-barbers').classList.contains('active')) renderBarbersPage(); if (isAdmin()) renderDashboard();
     });

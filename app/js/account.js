@@ -208,6 +208,11 @@ function renderWaFormats() {
             ${seg('waAlerts', st.waAlerts === 'off' ? 'off' : 'on', [['on', 'On', true], ['off', 'Off', true]])}</div>` : ''}
         ${(repOk && !pdfRep) || (recOk && !pdfRec) ? '<div class="hint gray" style="margin-top:-4px;">🔒 PDF needs a higher plan.</div>' : ''}`;
 }
+async function signOutAllTills() {
+    if (!isAdmin()) return;
+    if (!await showConfirm('Sign out every till and phone in this shop now?<br><span style="font-size:0.78rem;color:#6b7280;">Use this if a phone is lost or someone should not be signed in. Everyone signs in again with their PIN. To keep someone out, also reset their PIN or switch their login off.</span>', '🔒 Sign out all', 'var(--red)')) return;
+    tRef().update({ 'settings.signOutGen': inc(1) }).then(() => toast('🔒 All other tills are being signed out')).catch(e => toast('⚠️ ' + friendlyErr(e), 'err'));
+}
 function setWaFmt(key, v) {
     tRef().update({ ['settings.' + key]: v }).then(() => {
         S.tenantInfo.settings = { ...(S.tenantInfo.settings || {}), [key]: v }; renderWaFormats();
