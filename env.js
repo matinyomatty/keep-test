@@ -21,10 +21,11 @@
     messagingSenderId: '260455775669',
     appId: '1:260455775669:web:a6b9db9e95bb3cbc896dfc'
   };
-  // WhatsApp sending server (Cloudflare Worker holding the Twilio key). Empty = not set up: Keep opens WhatsApp instead.
-  // Test site only for now; the live site stays on the WhatsApp button until we publish.
+  // WhatsApp sending server (Cloudflare Worker). It checks the shop's plan, then hands the message to the
+  // Keep WhatsApp sender (a computer with the Keep number linked by QR code). Empty = Keep opens WhatsApp instead.
+  // On for both the live site and the test copy.
   const API = 'https://keep-whatsapp.flat-violet-e940.workers.dev';   // Keep server: free trial requests, WhatsApp sending
-  const WA_WORKER = test ? API : '';
+  const WA_WORKER = API;
   window.KEEP_ENV = { test, firebaseConfig: test ? TEST : LIVE, site: location.origin + '/', api: API, waWorker: WA_WORKER };
 
   // A yellow strip on every page of the test copy, so nobody mistakes it for the real shop.

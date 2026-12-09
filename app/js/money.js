@@ -262,7 +262,9 @@ async function voidSale(id) {
         if (repay) b.update(col('customers').doc(s.customer.id), { balance: inc(s.total), updatedAt: now() });
         else b.update(col('customers').doc(s.customer.id), { balance: inc(-(s.credit || 0)), totalBought: inc(-s.total), updatedAt: now() });
     }
-    commit(b, '↩️ Voided');
+    commit(b, '↩️ Voided').then(() => ownerAlert('void.' + id,
+        `↩️ ${S.me.name} voided ${repay ? 'a debt payment' : 'a sale'} of ${n0(s.total)}${s.receiptNo ? ' (' + s.receiptNo + ')' : ''}${s.customer && s.customer.name ? ' · ' + s.customer.name : ''}.`,
+        `↩️ ${S.me.name} amefuta ${repay ? 'malipo ya deni' : 'mauzo'} ya ${n0(s.total)}${s.receiptNo ? ' (' + s.receiptNo + ')' : ''}${s.customer && s.customer.name ? ' · ' + s.customer.name : ''}.`));
 }
 
 // ════════════════════════════════════════════════

@@ -372,7 +372,7 @@ async function receiptMenu(s, afterSale) {
         const vars = receiptVars(s);
         if (!pdfOn) return waAuto(to, 'receipt', vars, receiptText(s));
         const doc = window.jspdf ? receiptPdf(s, { returnDoc: true }) : null;
-        if (doc && await waAuto(to, 'receipt', vars, null, { pdf: doc.output('datauristring').split(',')[1], fileName: `${s.receiptNo || 'receipt'}.pdf` })) return;
+        if (doc && await waAuto(to, 'receipt', vars, null, { pdf: doc.output('datauristring').split(',')[1], fileName: `${s.receiptNo || 'receipt'}.pdf`, text: receiptNote(s) })) return;
         return doc ? sendReceiptPdf(s, to, doc) : openWa(to, receiptText(s));
     }
     let how = await choose(`${head}<b class="notr">${esc(s.receiptNo || '')}</b>${afterSale ? '' : ' · ' + fmt(s.total)}${s.customer ? '<br><span class="notr">' + esc(s.customer.name) + '</span>' : ''}`,
@@ -384,6 +384,10 @@ async function receiptMenu(s, afterSale) {
     const to = await askReceiptNumber(s);
     if (!to) return;
     openWa(to, receiptText(s));
+}
+// The short note that goes with a PDF receipt (WhatsApp caption / share text)
+function receiptNote(s) {
+    return `${tl('Hello')}${s.customer && s.customer.name ? ' ' + s.customer.name.split(' ')[0] : ''}, ${tl('your receipt')} ${s.receiptNo || ''} · ${fmt(s.kind === 'return' ? -Math.abs(s.total || 0) : s.total || 0)} — ${S.tenantInfo.name || ''}.`;
 }
 // Values for the WhatsApp receipt template: customer, shop, receipt no., total, items
 function receiptVars(s) {
@@ -407,7 +411,7 @@ async function askReceiptNumber(s) {
 async function sendReceiptPdf(s, to, doc) {
     doc = doc || receiptPdf(s, { returnDoc: true }); if (!doc) return;
     const name = `${s.receiptNo || 'receipt'}.pdf`;
-    const note = `${tl('Hello')}${s.customer && s.customer.name ? ' ' + s.customer.name.split(' ')[0] : ''}, ${tl('your receipt')} ${s.receiptNo || ''} · ${fmt(s.kind === 'return' ? -Math.abs(s.total || 0) : s.total || 0)} — ${S.tenantInfo.name || ''}.`;
+    const note = receiptNote(s);
     const file = new File([doc.output('blob')], name, { type: 'application/pdf' });
     if (!(navigator.canShare && navigator.canShare({ files: [file] }))) {
         // computer: save the PDF and open WhatsApp to attach it

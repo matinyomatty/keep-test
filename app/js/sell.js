@@ -415,6 +415,7 @@ async function confirmSale() {
     renderLastSale();
     navigator.vibrate?.(80);
     if ((S.tenantInfo.settings || {}).askReceipt !== false) setTimeout(() => receiptMenu(S.lastSale, true), 350);
+    alertLowStock(items);   // uses stock before this sale
     commit(b, `✅ ${tl(isBarberMode() ? 'Client recorded' : 'Sale recorded')} · ${fmt(total)}`, { label: `Sale ${receiptNo} · ${fmt(total)} · ${items.map(i => qtyTxt(i.qty, { unit: i.unit }) + ' × ' + i.name).join(', ')}${credit ? ' · credit ' + n0(credit) + ' to ' + cust.name : ''}` });
 }
 function renderLastSale() {

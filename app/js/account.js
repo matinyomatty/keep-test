@@ -204,12 +204,14 @@ function renderWaFormats() {
             ${repOk ? seg('waReport', rep, [['text', 'Text', true], ['pdf', 'PDF', pdfRep]]) : '<div class="hint gray">🔒 Not in your plan. Ask Keep to upgrade.</div>'}</div>
         <div class="field-group"><span class="field-label">Receipts to customers${recOk && sv.receiptQuota ? ` · ${sv.receiptQuota}/month` : ''}</span>
             ${recOk ? seg('waReceipts', rec, [['off', 'Off', true], ['text', 'Text', true], ['pdf', 'PDF', pdfRec]]) : '<div class="hint gray">Your plan uses the WhatsApp button on each sale. Automatic receipts need an upgrade.</div>'}</div>
+        ${sv.alerts ? `<div class="field-group"><span class="field-label">Alerts to the owner (refunds, voids, low stock)</span>
+            ${seg('waAlerts', st.waAlerts === 'off' ? 'off' : 'on', [['on', 'On', true], ['off', 'Off', true]])}</div>` : ''}
         ${(repOk && !pdfRep) || (recOk && !pdfRec) ? '<div class="hint gray" style="margin-top:-4px;">🔒 PDF needs a higher plan.</div>' : ''}`;
 }
 function setWaFmt(key, v) {
     tRef().update({ ['settings.' + key]: v }).then(() => {
         S.tenantInfo.settings = { ...(S.tenantInfo.settings || {}), [key]: v }; renderWaFormats();
-        toast(key === 'waReport' ? `✅ Daily report: ${v.toUpperCase()}` : v === 'off' ? '✅ Automatic receipts off' : `✅ Receipts: ${v.toUpperCase()}`);
+        toast(key === 'waAlerts' ? (v === 'off' ? '✅ Owner alerts off' : '✅ Owner alerts on') : key === 'waReport' ? `✅ Daily report: ${v.toUpperCase()}` : v === 'off' ? '✅ Automatic receipts off' : `✅ Receipts: ${v.toUpperCase()}`);
     }).catch(e => toast('⚠️ ' + friendlyErr(e), 'err'));
 }
 function renderTeamPlan() {

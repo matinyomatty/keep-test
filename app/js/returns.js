@@ -155,8 +155,11 @@ async function confirmReturn() {
     b.set(col('days').doc(day), dayUp, { merge: true });
     if (cash || mobile) b.set(col('meta').doc('balances'), { cash: inc(-cash), mobile: inc(-mobile), src: why, updatedAt: now() }, { merge: true });
     if (s.customer && s.customer.id) b.update(col('customers').doc(s.customer.id), { balance: inc(-debt), totalBought: inc(-refund), src: why, updatedAt: now() });
+    const why2 = $('retReason').value.trim();
     closeModals();
-    commit(b, `↩️ Return recorded · ${fmt(refund)} refunded`, { label: `Return ${receiptNo} of ${s.receiptNo || ''} · ${fmt(refund)}` });
+    commit(b, `↩️ Return recorded · ${fmt(refund)} refunded`, { label: `Return ${receiptNo} of ${s.receiptNo || ''} · ${fmt(refund)}` }).then(() => ownerAlert('ret.' + ref.id,
+        `↩️ ${S.me.name} refunded ${n0(refund)} on ${s.receiptNo || 'a sale'}${why2 ? ' — ' + why2 : ''}.`,
+        `↩️ ${S.me.name} amerudisha ${n0(refund)} kwa ${s.receiptNo || 'mauzo'}${why2 ? ' — ' + why2 : ''}.`));
     const doc = { id: ref.id, kind: 'return', refReceipt: s.receiptNo, items, total: refund, cash: -cash, mobile: -mobile, credit: -debt, customer: s.customer, receiptNo, day, staffName: S.me.name, createdAt: { toDate: () => new Date(), toMillis: () => Date.now() } };
     S.saleCache[ref.id] = doc;
     if (await showConfirm(`Give the customer a return receipt (${receiptNo})?`, '🧾 Receipt', 'var(--pos)')) receiptMenu(doc);

@@ -67,6 +67,33 @@ async function waAuto(to, kind, vars, fallbackText, opts = {}) {
     if (fallbackText != null) openWa(to, fallbackText);
     return false;
 }
+// ── Owner alerts: quiet WhatsApp messages to the owner's number (Settings → Shop WhatsApp) ──
+// Sent in the background when the plan includes alerts and the owner hasn't turned them off.
+// Never sent for the admin's own actions. Each alert key is sent once per day on this device.
+function ownerAlertsOn() {
+    const st = S.tenantInfo && S.tenantInfo.settings || {};
+    return waCloud('cashup') && st.waAlerts !== 'off' && /^\d{10,15}$/.test(normPhone(st.whatsapp || ''));
+}
+function ownerAlert(key, en, sw) {
+    try {
+        if (!ownerAlertsOn() || isAdmin()) return;
+        const k = 'keep.alert.' + dayStr() + '.' + key;
+        try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
+        const shop = S.tenantInfo.name || S.tenant, text = `🔔 *${shop}*\n` + (isSw() ? sw : en);
+        waSend(S.tenantInfo.settings.whatsapp, 'cashup', [shop, S.me.name, '', '', 'Alert'], { text: text.split('\n').map(l => KEEP_RAW + l).join('\n') })
+            .then(r => { if (!r.ok) reportProblem('alert', r.error || 'send'); }).catch(() => {});
+    } catch (e) {}
+}
+// After a sale: tell the owner about items that just dropped to their "warn below" level
+function alertLowStock(items) {
+    (items || []).forEach(i => {
+        const p = !i.service && productById(i.productId); if (!p) return;
+        const lvl = Number(p.reorderLevel) || 5, after = (Number(p.stock) || 0) - i.qty, before = Number(p.stock) || 0;
+        if (before > lvl && after <= lvl) ownerAlert('low.' + p.id,
+            after <= 0 ? `📦 ${p.name} is now OUT of stock.` : `📦 ${p.name} is low: only ${q3(after)} left (warn below ${lvl}).`,
+            after <= 0 ? `📦 ${p.name} imeisha stoo.` : `📦 ${p.name} imebaki kidogo: ${q3(after)} tu (onyo chini ya ${lvl}).`);
+    });
+}
 // WhatsApp links need the number in international form (2557XXXXXXXX), never 07XX…
 // With no number, WhatsApp opens and lets you pick who to send it to.
 function openWa(number, text) {

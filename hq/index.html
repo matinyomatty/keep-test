@@ -430,6 +430,25 @@ function toast(msg, type) {
     clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), type === 'err' ? 4500 : 2600);
 }
 function loader(on, text) { $('loading').style.display = on ? 'flex' : 'none'; $('loadingText').textContent = text || 'LOADING...'; }
+// ── Send a WhatsApp message from Keep's number (Keep server → Keep WhatsApp sender) ──
+// Falls back to opening WhatsApp with the text when the server is not set up or refuses.
+async function hqWa(phone, text, opts = {}) {
+    const w = window.KEEP_ENV.waWorker;
+    if (w && navigator.onLine && auth.currentUser && /^\d{10,15}$/.test(String(phone || ''))) {
+        loader(true, 'SENDING…');
+        try {
+            const r = await fetch(w.replace(/\/$/, '') + '/admin/send', {
+                method: 'POST', headers: { authorization: 'Bearer ' + await auth.currentUser.getIdToken(), 'content-type': 'application/json' },
+                body: JSON.stringify({ to: phone, text, pdf: opts.pdf || null, fileName: opts.fileName || null, shop: opts.shop || '' })
+            }).then(x => x.json()).catch(() => ({ ok: false }));
+            loader(false);
+            if (r.ok) { toast('✅ Sent on WhatsApp to ' + prettyPhone(String(phone))); return true; }
+            toast('⚠️ Could not send automatically. Opening WhatsApp instead.', 'err');
+        } catch (e) { loader(false); }
+    }
+    window.open(`https://wa.me/${phone || ''}?text=${encodeURIComponent(text)}`, '_blank');
+    return false;
+}
 // ── WhatsApp templates on the Keep server ──
 function renderWaHq() {
     const el = document.getElementById('waHqState'); if (!el) return;
@@ -919,7 +938,7 @@ async function createShop() {
             if (!trial) { toast('✅ Branch created — now record the first payment'); setTimeout(() => openPay(code), 400); return; }
             if (ownerPhone && await dialog(`✅ <b>${esc(name)}</b> is ready as another branch for ${esc(ownerName)}.<br><br>Tell them on WhatsApp?`, { yes: '📲 WhatsApp', no: 'Not now', color: 'var(--pos)' })) {
                 const text = `Habari ${ownerName.split(' ')[0]}! Your new branch *${name}* is ready on Keep.\n\nSign in as usual at ${V.config.tillUrl || 'https://keep.co.tz/'} — then tap your name at the top → *Switch branch*.`;
-                window.open(`https://wa.me/${ownerPhone}?text=${encodeURIComponent(text)}`, '_blank');
+                hqWa(ownerPhone, text, { shop: code });
             }
             return;
         }
@@ -954,7 +973,7 @@ async function afterInvite(t, isNew) {
         if (!t.ownerPhone) return dialog(msg + `<br><br>Give them this link: <b>${esc(setupLink(t.setupCode))}</b>`, { no: null, yes: 'Done' });
         if (await dialog(msg + '<br><br>Send it to them on WhatsApp?', { yes: '📲 WhatsApp', no: 'Not now', color: 'var(--pos)' })) {
             const text = `Habari ${String(t.ownerName || '').split(' ')[0]}! Your business *${t.name}* is ready on Keep.\n\nTap the link to choose your own PIN:\n${setupLink(t.setupCode)}\n\nOr open keep.co.tz → "First time here?" and enter setup code *${pretty}*.\nIt works once and expires in 48 hours. Do not share it.\n\nAfter that, sign in with this phone number (or ${t.ownerEmail}) and your PIN.`;
-            window.open(`https://wa.me/${t.ownerPhone}?text=${encodeURIComponent(text)}`, '_blank');
+            hqWa(t.ownerPhone, text, { shop: t.id });
         }
         return;
     }
@@ -965,7 +984,7 @@ async function afterInvite(t, isNew) {
 function waOwner(id, isNew) {
     const t = V.tenants.find(x => x.id === id) || {}; const first = String(t.ownerName || '').split(' ')[0];
     const text = `Habari ${first}! ${isNew ? `Your shop *${t.name}* is ready on Keep POS.` : `Keep POS — *${t.name}*`}\n\n1. Open the email we sent to ${t.ownerEmail} (check spam) and set your PIN.\n2. Open the till: ${V.config.tillUrl}\n3. Sign in with your email or this phone number, and your PIN.`;
-    window.open(`https://wa.me/${t.ownerPhone}?text=${encodeURIComponent(text)}`, '_blank');
+    hqWa(t.ownerPhone, text, { shop: t.id });
 }
 async function resendPin(id) {
     const t = V.tenants.find(x => x.id === id);
@@ -1179,7 +1198,7 @@ async function receiptPdf(pid, share) {
         const t = V.tenants.find(x => x.id === p.shop);
         if (t && t.ownerPhone && await dialog('Send the payment confirmation to the owner on WhatsApp?', { yes: '📲 WhatsApp', no: 'No', color: 'var(--pos)' })) {
             const text = `Asante! We received ${fmt(p.amount)} for *${p.shopName}* (${p.months} month${p.months > 1 ? 's' : ''}).\nReceipt: ${p.receiptNo}\nYour Keep POS is active until ${pretty(p.periodTo)}.`;
-            window.open(`https://wa.me/${t.ownerPhone}?text=${encodeURIComponent(text)}`, '_blank');
+            await hqWa(t.ownerPhone, text, { shop: t.id, pdf: doc.output('datauristring').split(',')[1], fileName: `${p.receiptNo || 'receipt'}_${p.shop}.pdf` });
         }
     }
 }
