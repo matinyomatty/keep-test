@@ -50,7 +50,7 @@ async function waSend(to, kind, vars, opts = {}) {
         const token = await auth.currentUser.getIdToken();
         const r = await fetch(KEEP_ENV.waWorker.replace(/\/$/, '') + '/send', {
             method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-            body: JSON.stringify({ project: KEEP_ENV.firebaseConfig.projectId, tenant: S.tenant, to: normPhone(to), kind, lang: isSw() ? 'sw' : 'en', vars, text: opts.text ? msgTl(opts.text) : '', pdf: opts.pdf || null, fileName: opts.fileName || null })
+            body: JSON.stringify({ project: KEEP_ENV.firebaseConfig.projectId, tenant: S.tenant, to: normPhone(to), kind, lang: isSw() ? 'sw' : 'en', vars, text: opts.text ? msgTl(opts.text) : '', pdf: opts.pdf || null, fileName: opts.fileName || null, meta: opts.meta || null })
         });
         return await r.json().catch(() => ({ ok: false, error: 'server' }));
     } catch (e) { return { ok: false, error: 'offline' }; }

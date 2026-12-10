@@ -178,6 +178,7 @@
             <button class="primary" onclick="openNewShop()">➕ New shop</button>
             <button class="primary green" onclick="openPay()">💳 Record payment</button>
         </div>
+        <div id="senderBanner" class="hidden" style="margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#fdecec;color:#9b1c1c;font-weight:600;font-size:.86rem;"></div>
         <div id="trialWrap" class="hidden">
             <span class="section-label">Free trial requests <button class="tiny" style="margin-left:6px;" onclick="loadTrials()">🔄</button></span>
             <div class="card" id="trialBox"></div>
@@ -550,7 +551,7 @@ auth.onAuthStateChanged(async user => {
     $('loginPage').style.display = 'none'; $('app').style.display = 'block'; document.body.classList.add('unlocked');
     $('payMonth').value = dstr(new Date()).slice(0, 7);
     start();
-    loadTrials(); clearInterval(V.trialTimer); V.trialTimer = setInterval(loadTrials, 120000);
+    loadTrials(); clearInterval(V.trialTimer); V.trialTimer = setInterval(() => { loadTrials(); senderCheck(); }, 120000); senderCheck();
 });
 
 // Plan usage list: every shop gets one, listing its switched-on staff and its items.
@@ -834,6 +835,18 @@ async function trialApi(method, body) {
     const api = window.KEEP_ENV.api; if (!api || !auth.currentUser) return null;
     const r = await fetch(api.replace(/\/$/, '') + '/admin/trials', { method, headers: { authorization: 'Bearer ' + await auth.currentUser.getIdToken(), 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
     return r.json();
+}
+// Is the WhatsApp sender (phone or computer) running? It checks in every few minutes.
+async function senderCheck() {
+    const el = document.getElementById('senderBanner'), w = window.KEEP_ENV.api; if (!el || !w) return;
+    try {
+        const r = await (await fetch(w.replace(/\/$/, '') + '/sender/status')).json();
+        if (!r.known) { el.classList.add('hidden'); return; }   // older sender that does not check in yet
+        const mins = Math.round(r.ageSec / 60);
+        el.classList.toggle('hidden', !!r.online);
+        el.innerHTML = r.state === 'logged_out' ? '⛔ WhatsApp sender was unlinked from the phone — link it again, messages are waiting.'
+            : `⚠️ WhatsApp sender offline${mins ? ` for ${mins < 120 ? mins + ' min' : Math.round(mins / 60) + ' h'}` : ''}${r.device ? ' (' + esc(r.device) + ')' : ''} — receipts are waiting and are lost after 24 h. Check the phone is on, charged and online.`;
+    } catch (e) {}
 }
 async function loadTrials() {
     try { const j = await trialApi('GET'); if (j && j.ok) V.trials = j.items; } catch (e) {}

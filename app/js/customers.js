@@ -109,7 +109,7 @@ async function receivePayment(id) {
         const text = KEEP_RAW + (isSw()
             ? `${S.tenantInfo.name || ''}: Asante ${fn}! Tumepokea ${fmt(amt)} (${receiptNo}).\n${left ? `Deni lililobaki: ${fmt(left)}` : 'Deni lako limelipwa lote ✅'}`
             : `${S.tenantInfo.name || ''}: Asante ${fn}! We received ${fmt(amt)} (${receiptNo}).\n${left ? `Balance remaining: ${fmt(left)}` : 'Your account is fully paid ✅'}`);
-        waAuto(c.phone, 'payment', [fn, S.tenantInfo.name || '', fmt(amt), receiptNo, left ? fmt(left) : '0'], text);
+        waAuto(c.phone, 'payment', [fn, S.tenantInfo.name || '', fmt(amt), receiptNo, left ? fmt(left) : '0'], text, { meta: { customerName: c.name, balance: left } });
     }
 }
 function remindCustomer(id) {
@@ -118,7 +118,7 @@ function remindCustomer(id) {
     const text = KEEP_RAW + (isSw()
         ? `Habari ${fn}, ni ${S.tenantInfo.name || 'duka'}. Tunakukumbusha kwa upendo kuwa deni lako ni ${fmt(c.balance)}. Asante!${ph ? `\nTupigie: ${prettyPhone(ph)}` : ''}`
         : `Habari ${fn}, this is ${S.tenantInfo.name || 'the shop'}. A friendly reminder that your balance is ${fmt(c.balance)}. Asante!${ph ? `\nCall us: ${prettyPhone(ph)}` : ''}`);
-    waAuto(c.phone, 'reminder', [fn, S.tenantInfo.name || '', fmt(c.balance), ph ? prettyPhone(ph) : '-'], text);
+    waAuto(c.phone, 'reminder', [fn, S.tenantInfo.name || '', fmt(c.balance), ph ? prettyPhone(ph) : '-'], text, { meta: { customerName: c.name, balance: c.balance || 0 } });
 }
 
 // ════════════════════════════════════════════════
@@ -369,10 +369,10 @@ async function receiptMenu(s, afterSale) {
             [['auto', '📲 ' + tl(pdfOn ? 'Send receipt (PDF) on WhatsApp' : 'Send receipt on WhatsApp'), 'var(--pos)']], afterSale ? tl('No receipt') : undefined);
         if (go !== 'auto') return;
         const to = await askReceiptNumber(s); if (!to) return;
-        const vars = receiptVars(s);
-        if (!pdfOn) return waAuto(to, 'receipt', vars, receiptText(s));
+        const vars = receiptVars(s), meta = receiptMeta(s);
+        if (!pdfOn) return waAuto(to, 'receipt', vars, receiptText(s), { meta });
         const doc = window.jspdf ? receiptPdf(s, { returnDoc: true }) : null;
-        if (doc && await waAuto(to, 'receipt', vars, null, { pdf: doc.output('datauristring').split(',')[1], fileName: `${s.receiptNo || 'receipt'}.pdf`, text: receiptNote(s) })) return;
+        if (doc && await waAuto(to, 'receipt', vars, null, { pdf: doc.output('datauristring').split(',')[1], fileName: `${s.receiptNo || 'receipt'}.pdf`, text: receiptNote(s), meta })) return;
         return doc ? sendReceiptPdf(s, to, doc) : openWa(to, receiptText(s));
     }
     let how = await choose(`${head}<b class="notr">${esc(s.receiptNo || '')}</b>${afterSale ? '' : ' · ' + fmt(s.total)}${s.customer ? '<br><span class="notr">' + esc(s.customer.name) + '</span>' : ''}`,
@@ -386,6 +386,11 @@ async function receiptMenu(s, afterSale) {
     openWa(to, receiptText(s));
 }
 // The short note that goes with a PDF receipt (WhatsApp caption / share text)
+// What Keep's WhatsApp bot may tell this customer later ("send my receipt again", "how much do I owe")
+function receiptMeta(s) {
+    const c = s.customer && s.customer.id ? (S.customers || []).find(x => x.id === s.customer.id) : null;
+    return { customerName: (s.customer && s.customer.name) || '', balance: c ? Number(c.balance) || 0 : null, receiptNo: s.receiptNo || '', total: s.total || 0, day: prettyDay(s.day || dayStr()) };
+}
 function receiptNote(s) {
     return `${tl('Hello')}${s.customer && s.customer.name ? ' ' + s.customer.name.split(' ')[0] : ''}, ${tl('your receipt')} ${s.receiptNo || ''} · ${fmt(s.kind === 'return' ? -Math.abs(s.total || 0) : s.total || 0)} — ${S.tenantInfo.name || ''}.`;
 }
