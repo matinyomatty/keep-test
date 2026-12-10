@@ -254,6 +254,8 @@
                     <div style="font-size:.7rem;color:var(--gray);margin-bottom:8px;">Receipts, debt reminders and cash-up alerts go from Keep's WhatsApp number for shops whose plan includes them. WhatsApp must approve the message templates first (usually minutes to a day).</div>
                     <div class="fr"><button class="btn blue" style="flex:1;" onclick="waTemplates('POST')">📝 Create templates</button><button class="btn" style="flex:1;" onclick="waTemplates('GET')">🔄 Check approval</button></div>
                     <div id="waTplList" style="margin-top:8px;font-size:.74rem;"></div>
+                    <div style="font-size:.7rem;color:var(--gray);margin:12px 0 8px;">Timed messages to owners run by themselves: day report at 21:30 if the day is not closed, weekly summary on Monday 08:00, subscription reminders and idle-shop list at 09:00. Run one now to test it:</div>
+                    <div class="fr"><button class="btn" style="flex:1;" onclick="runWaJob('day')">🌙 Day report</button><button class="btn" style="flex:1;" onclick="runWaJob('week')">📊 Weekly</button><button class="btn" style="flex:1;" onclick="runWaJob('subs')">📅 Reminders</button></div>
                 </div>
                 <span class="section-label">Billing</span>
                 <div class="card">
@@ -454,6 +456,14 @@ async function hqWa(phone, text, opts = {}) {
 function renderWaHq() {
     const el = document.getElementById('waHqState'); if (!el) return;
     el.innerHTML = window.KEEP_ENV.waWorker ? `✅ Server: <b>${esc(window.KEEP_ENV.waWorker)}</b>` : '⚠️ Server not set up yet (env.js → WA_WORKER).';
+}
+async function runWaJob(job) {
+    const w = window.KEEP_ENV.api; if (!w) return toast('Server not set up yet', 'err');
+    try {
+        const r = await fetch(w.replace(/\/$/, '') + '/admin/run', { method: 'POST', headers: { authorization: 'Bearer ' + await auth.currentUser.getIdToken(), 'content-type': 'application/json' }, body: JSON.stringify({ job }) }).then(x => x.json());
+        if (!r.ok) return toast(r.error === 'no_firebase_key' ? '⚠️ The server has no Firebase key yet (Cloudflare → keep-whatsapp → Settings → SA_TEST)' : '⚠️ ' + (r.error || 'Failed'), 'err');
+        toast(`✅ Queued for ${r.sent} shop${r.sent === 1 ? '' : 's'} — the WhatsApp sender delivers it`);
+    } catch (e) { toast('⚠️ ' + e.message, 'err'); }
 }
 async function waTemplates(method) {
     const w = window.KEEP_ENV.waWorker; if (!w) return toast('Server not set up yet', 'err');

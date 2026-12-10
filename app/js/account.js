@@ -230,7 +230,7 @@ function renderTeamPlan() {
 function openTeam() {
     loadCashStats().then(() => { if ($('sheetTeam').classList.contains('active') && S.renderStaff) S.renderStaff(); });
     const st = S.tenantInfo.settings || {};
-    $('setTarget').value = st.dailyTarget || ''; $('setWa').value = st.whatsapp ? prettyPhone(st.whatsapp) : '';
+    $('setTarget').value = st.dailyTarget || ''; $('setWa').value = st.whatsapp ? prettyPhone(st.whatsapp) : ''; $('setHours').value = st.hours || ''; $('setWaLang').value = st.waLang === 'en' ? 'en' : 'sw';
     $('setPhone').value = st.phone ? prettyPhone(st.phone) : ''; $('setAddr').value = st.address || ''; $('setFooter').value = st.footer || ''; $('setPaper').value = String(st.paperWidth || 80); renderLogoBox();
     if ($('setAskReceipt')) $('setAskReceipt').checked = st.askReceipt !== false;
     renderWaFormats(); $('setMaxDisc').value = st.maxDiscount ?? 10; $('setCredit').checked = !!st.cashierCredit; $('setReturns').checked = !!st.cashierReturns; $('setManual').checked = !!st.cashierManual; $('setCloseDay').checked = !!st.cashierCloseDay; $('setExpenses').checked = !!st.cashierExpenses;
@@ -492,6 +492,7 @@ function saveSettings() {
     const wa = $('setWa').value.trim();
     if (wa && !/^\d{10,15}$/.test(normPhone(wa))) return toast('⚠️ WhatsApp number looks wrong — e.g. 0712 345 678.', 'err');
     const upd = { 'settings.dailyTarget': num($('setTarget').value), 'settings.whatsapp': normPhone(wa),
+        'settings.hours': $('setHours').value.trim().slice(0, 80), 'settings.waLang': $('setWaLang').value === 'en' ? 'en' : 'sw',
         'settings.phone': normPhone($('setPhone').value), 'settings.address': $('setAddr').value.trim(), 'settings.footer': $('setFooter').value.trim(), 'settings.paperWidth': Number($('setPaper').value) || 80 };
     tRef().update(upd).then(() => toast('✅ Shop details saved')).catch(e => toast('⚠️ ' + friendlyErr(e), 'err'));
 }
