@@ -377,6 +377,9 @@ function startListeners() {
     const onErr = e => { console.warn(e); if (e.code === 'permission-denied') toast('⚠️ Access problem: ' + friendlyErr(e), 'err'); };
     const L = (q, fn) => S.listeners.push(q.onSnapshot(fn, onErr));
 
+    // WhatsApp imports confirmed by the owner or a WhatsApp seller: the owner's app records them
+    if (isAdmin()) L(col('imports').where('status', '==', 'confirmed'), q => setTimeout(() => q.docs.forEach(d => applyImport(d.id, d.data())), 2500));
+
     let outGen = null;   // "Sign out all tills": the owner raises settings.signOutGen; every other till signs out
     L(tRef(), s => {
         S.tenantInfo = s.data() || {};

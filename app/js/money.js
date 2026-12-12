@@ -268,3 +268,65 @@ async function voidSale(id) {
 }
 
 // ════════════════════════════════════════════════
+
+
+// ════════════════════════════════════════════════
+//  WHATSAPP IMPORTS  (photos of the sales book, delivery notes, receipts, or quick texts — confirmed on WhatsApp)
+//  The Keep server writes them to imports/ with status "confirmed"; the owner's app records each one here with
+//  the same saves as the till (cash, day totals, stock, costs), then marks it "applied". Only admins do this.
+// ════════════════════════════════════════════════
+S.impBusy = {};
+async function applyImport(id, im) {
+    if (!isAdmin() || S.impBusy[id]) return;
+    if ((!S.products || !S.products.length) && (im.type === 'sales' || im.type === 'purchases')) return void setTimeout(() => applyImport(id, im), 4000);   // wait for the item list
+    S.impBusy[id] = true;
+    const ref = col('imports').doc(id);
+    try {
+        // claim it first, so two owner phones never record the same import twice
+        const mine = await db.runTransaction(async tx => {
+            const s = await tx.get(ref);
+            if (!s.exists || s.data().status !== 'confirmed') return false;
+            tx.update(ref, { status: 'applying', claimedBy: S.me.uid, claimedAt: now() });
+            return true;
+        });
+        if (!mine) return;
+        const day = /^\d{4}-\d{2}-\d{2}$/.test(im.day || '') ? im.day : dayStr(), month = day.slice(0, 7);
+        const lines = (im.lines || []).filter(l => Number(l.amount) > 0), total = lines.reduce((a, l) => a + Math.round(Number(l.amount) || 0), 0);
+        const who = im.by && im.by !== 'owner' ? ` (${im.by})` : '', b = db.batch();
+        const label = lines.map(l => `${l.name}${Number(l.qty) !== 1 ? ' ×' + l.qty : ''} ${n0(l.amount)}`).join(', ').slice(0, 900);
+        if (im.type === 'expenses') {
+            writeEntries(b, lines.map(l => ({ type: 'expense', category: l.category || 'Other', from: 'cash', to: null, amount: Math.round(l.amount), note: `${l.name} · WhatsApp${who}`, day })));
+        } else if (im.type === 'savings') {
+            writeEntries(b, lines.map(l => ({ type: 'savings', category: 'Savings', from: 'cash', to: 'savings', amount: Math.round(l.amount), note: `WhatsApp${who}`, day })));
+        } else if (im.type === 'sales') {
+            const mobile = im.money ? lines.filter(l => l.category === 'mobile').reduce((a, l) => a + Math.round(l.amount), 0) : 0, cash = total - mobile;
+            const sref = col('sales').doc(), why = src('sales', sref.id);
+            const items = im.money ? [] : lines.filter(l => l.productId && productById(l.productId)).map(l => {
+                const p = productById(l.productId), qty = q3(Number(l.qty) || 1);
+                return { productId: p.id, name: p.name, emoji: p.emoji || '📦', unit: unitOf(p), qty, listPrice: Number(p.sellPrice) || 0, unitPrice: Math.round(l.amount / (qty || 1)), subtotal: Math.round(l.amount), serials: [], ...(isService(p) ? { service: true } : {}) };
+            });
+            b.set(sref, { kind: 'manual', items, total, cash, mobile, day, month, note: `WhatsApp${who}: ${label}`, voided: false, source: 'whatsapp', importId: id,
+                staffUid: S.me.uid, staffName: S.me.name, createdAt: now() });
+            items.forEach(i => { if (!i.service) b.update(col('products').doc(i.productId), { stock: inc(-i.qty), src: why, updatedAt: now() }); });
+            b.set(col('days').doc(day), { day, month, sales: inc(total), cash: inc(cash), mobile: inc(mobile), txCount: inc(1), src: why, updatedAt: now() }, { merge: true });
+            b.set(col('meta').doc('balances'), { cash: inc(cash), mobile: inc(mobile), src: why, updatedAt: now() }, { merge: true });
+            b.update(tRef(), { lastSaleAt: now() });
+        } else if (im.type === 'purchases') {
+            lines.forEach(l => {
+                const p = l.productId && productById(l.productId); if (!p) return;
+                const qty = partOk(p) ? q3(Number(l.qty) || 1) : Math.max(1, Math.round(Number(l.qty) || 1)), cost = Math.round(l.amount / qty), mv = col('movements').doc();
+                b.update(col('products').doc(p.id), { stock: inc(qty), src: src('movements', mv.id), updatedAt: now() });
+                b.set(mv, { productId: p.id, name: p.name, type: 'restock', qty, unitCost: cost, expiry: null, day, note: `WhatsApp${who}${im.supplier ? ' · ' + im.supplier : ''}`, staffUid: S.me.uid, staffName: S.me.name, createdAt: now() });
+                if (cost > 0) costIn(b, p.id, qty, cost, Number(p.stock) || 0, []);
+            });
+            writeEntries(b, [{ type: 'expense', category: 'Supplier', from: 'cash', to: null, amount: total, note: `${im.supplier ? im.supplier + ': ' : ''}${label} · WhatsApp${who}`, day }]);
+        } else throw new Error('unknown import type ' + im.type);
+        b.update(ref, { status: 'applied', appliedAt: now(), appliedBy: S.me.name });
+        const T = { sales: 'Sales', purchases: 'Purchases', expenses: 'Expenses', savings: 'Savings' };
+        commit(b, `📲 WhatsApp: ${tl(T[im.type])} ${fmt(total)} ${tl('recorded')}`, { label: `WhatsApp ${T[im.type]} ${fmt(total)}${who}` });
+    } catch (e) {
+        reportProblem('import', e);
+        try { await ref.update({ status: 'confirmed' }); } catch (e2) {}
+        S.impBusy[id] = false;
+    }
+}
