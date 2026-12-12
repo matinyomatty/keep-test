@@ -994,20 +994,21 @@ async function afterInvite(t, isNew) {
         const pretty = t.setupCode.slice(0, 4) + '-' + t.setupCode.slice(4);
         const msg = `✅ <b>${esc(t.name)}</b> is ready.<br><br>Setup code for ${esc(t.ownerName)}:<br><span style="font-size:1.5rem;font-weight:800;letter-spacing:3px;">${pretty}</span><br><span style="font-size:.75rem;color:#6b7280;">They use it once to choose their own PIN. It works for 48 hours.</span>`;
         if (!t.ownerPhone) return dialog(msg + `<br><br>Give them this link: <b>${esc(setupLink(t.setupCode))}</b>`, { no: null, yes: 'Done' });
-        if (await dialog(msg + '<br><br>Send it to them on WhatsApp?', { yes: '📲 WhatsApp', no: 'Not now', color: 'var(--pos)' })) {
+        {
             const text = `Habari ${String(t.ownerName || '').split(' ')[0]}! Your business *${t.name}* is ready on Keep.\n\nTap the link to choose your own PIN:\n${setupLink(t.setupCode)}\n\nOr open keep.co.tz → "First time here?" and enter setup code *${pretty}*.\nIt works once and expires in 48 hours. Do not share it.\n\nAfter that, sign in with this phone number (or ${t.ownerEmail}) and your PIN.`;
-            hqWa(t.ownerPhone, text, { shop: t.id });
+            const sent = await hqWa(t.ownerPhone, text, { shop: t.id });   // sent automatically from Keep's number
+            return dialog(msg + (sent ? '<br><br>✅ Sent to them on WhatsApp.' : ''), { no: null, yes: 'Done' });
         }
-        return;
     }
     const msg = `${isNew ? '✅ <b>' + esc(t.name) + '</b> is ready.<br><br>' : ''}A link to set ${isNew ? 'a' : 'a new'} PIN was emailed to <b>${esc(t.ownerEmail)}</b>.`;
     if (!t.ownerPhone) return dialog(msg + '<br><br><span style="font-size:.75rem;color:#6b7280;">Ask them to check spam if it does not arrive.</span>', { no: null, yes: 'Done' });
-    if (await dialog(msg + '<br><br>Also send the sign-in steps on WhatsApp?', { yes: '📲 WhatsApp', no: 'Not now', color: 'var(--pos)' })) waOwner(t.id, isNew);
+    const sent = await waOwner(t.id, isNew);   // sign-in steps go out automatically
+    return dialog(msg + (sent ? '<br><br>✅ Sign-in steps sent on WhatsApp.' : ''), { no: null, yes: 'Done' });
 }
 function waOwner(id, isNew) {
     const t = V.tenants.find(x => x.id === id) || {}; const first = String(t.ownerName || '').split(' ')[0];
     const text = `Habari ${first}! ${isNew ? `Your shop *${t.name}* is ready on Keep POS.` : `Keep POS — *${t.name}*`}\n\n1. Open the email we sent to ${t.ownerEmail} (check spam) and set your PIN.\n2. Open the till: ${V.config.tillUrl}\n3. Sign in with your email or this phone number, and your PIN.`;
-    hqWa(t.ownerPhone, text, { shop: t.id });
+    return hqWa(t.ownerPhone, text, { shop: t.id });
 }
 async function resendPin(id) {
     const t = V.tenants.find(x => x.id === id);

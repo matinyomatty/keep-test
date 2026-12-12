@@ -41,6 +41,7 @@ function waCloud(kind = 'receipt') {
     if (kind === 'receipt') return sv.receipts !== 'manual' && (st.waReceipts || 'text') !== 'off';
     if (kind === 'reminder' || kind === 'payment') return !!sv.debtReminders;
     if (kind === 'cashup') return !!sv.alerts;
+    if (kind === 'invite') return isAdmin();   // setup codes for new sellers: every plan, owners only
     return false;
 }
 const waPdfReceipts = () => shopServices().receipts === 'both' && (S.tenantInfo.settings || {}).waReceipts === 'pdf';
