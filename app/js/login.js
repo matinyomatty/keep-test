@@ -67,6 +67,14 @@ async function waAuto(to, kind, vars, fallbackText, opts = {}) {
     if (fallbackText != null) openWa(to, fallbackText);
     return false;
 }
+// The owner's app tells Keep's WhatsApp server who the owner is (so the bot shows the owner menu to that number)
+async function sayHello() {
+    try {
+        const w = KEEP_ENV.waWorker; if (!w || !navigator.onLine || !auth.currentUser) return;
+        await fetch(w.replace(/\/$/, '') + '/hello', { method: 'POST', headers: { authorization: 'Bearer ' + await auth.currentUser.getIdToken(), 'content-type': 'application/json' },
+            body: JSON.stringify({ project: KEEP_ENV.firebaseConfig.projectId, tenant: S.tenant }) });
+    } catch (e) {}
+}
 // ── Owner alerts: quiet WhatsApp messages to the owner's number (Settings → Shop WhatsApp) ──
 // Sent in the background when the plan includes alerts and the owner hasn't turned them off.
 // Never sent for the admin's own actions. Each alert key is sent once per day on this device.
@@ -383,6 +391,7 @@ function startListeners() {
     let outGen = null;   // "Sign out all tills": the owner raises settings.signOutGen; every other till signs out
     L(tRef(), s => {
         S.tenantInfo = s.data() || {};
+        if (isAdmin() && !S.helloSent) { S.helloSent = true; setTimeout(sayHello, 3000); }
         const g = Number((S.tenantInfo.settings || {}).signOutGen) || 0;
         if (outGen === null || s.metadata.hasPendingWrites) outGen = g;
         else if (g > outGen && !isAdmin()) { rejectLogin('The owner signed out all tills. Sign in again with your PIN.'); return; }
