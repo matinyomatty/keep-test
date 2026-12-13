@@ -357,7 +357,9 @@ ${isBarberMode() ? `💈 Barbers earned: ${n0(dcut.cost)}\n💸 Other expenses: 
 ━━━━━━━━━━
 📈 Day profit: ${n0(profit)}
 💵 Cash balance: ${n0(bal.cash)}
-📱 Mobile balance: ${n0(bal.mobile)}${recon.length ? '\n\n' + recon.join('\n') : ''}${cuLines.length ? '\n\n🧾 Cash-ups\n' + cuLines.join('\n') + (cuShort ? `\nTotal short: ${n0(-cuShort)}` : '') : ''}
+📱 Mobile balance: ${n0(bal.mobile)}
+🏦 Bank balance: ${n0(bal.bank || 0)}
+💰 Savings: ${n0(bal.savings || 0)}${recon.length ? '\n\n' + recon.join('\n') : ''}${cuLines.length ? '\n\n🧾 Cash-ups\n' + cuLines.join('\n') + (cuShort ? `\nTotal short: ${n0(-cuShort)}` : '') : ''}
 
 🧾 ${x.tx} ${isBarberMode() ? 'clients' : 'POS sales'}${outItems.length ? `\n🚨 Out of stock: ${outItems.length} items` : ''}${lowItems.length ? `\n⚠️ Low stock: ${lowItems.length} items` : ''}${expItems.length ? `\n⏳ Expiring soon: ${expItems.length} items` : ''}
 Closed by ${S.me.name}`;
@@ -369,6 +371,7 @@ Closed by ${S.me.name}`;
 // Daily report: text, or PDF when the owner chose PDF (Account → WhatsApp) and the plan allows it.
 async function sendDayReport() {
     if (!S.closeDayMsg) return;
+    if (await autoDayReport()) return;   // sent by Keep's WhatsApp; otherwise share it by hand as before
     const st = S.tenantInfo.settings || {}, wantPdf = st.waReport === 'pdf' && shopServices().dailyReport === 'both';
     if (!wantPdf) return shareText(S.closeDayMsg);
     if (!window.jspdf) { toast(tl('PDF is not available right now (check the internet). Sending as text.'), 'err'); return shareText(S.closeDayMsg); }
@@ -389,6 +392,27 @@ async function sendDayReport() {
         if (await choose(`📄 <b>${tl('Day report')}</b>`, [['share', '📲 ' + tl('Send the PDF'), 'var(--pos)']], tl('Done')) !== 'share') return;
         try { await share(); } catch (e2) { if (e2 && e2.name !== 'AbortError') toast(tl('Could not open sharing on this phone.'), 'err'); }
     }
+}
+// Keep's WhatsApp sends the day report (text + this PDF when the plan has PDF) to the owner and every active admin.
+// Returns false when it can't (offline, no server, not in the plan) so the person shares it by hand instead.
+async function autoDayReport() {
+    const sv = shopServices(), w = window.KEEP_ENV && KEEP_ENV.waWorker;
+    if (sv.dailyReport === 'off' || !w || !navigator.onLine || !auth.currentUser) return false;
+    const d = S.closeDayDay || dayStr();
+    let pdf = null, fileName = null;
+    if (sv.dailyReport === 'both' && window.jspdf) {
+        try { pdf = dayReportPdf(d).output('datauristring').split(',')[1]; fileName = `${S.tenant}_${d}_day-report.pdf`; } catch (e) { pdf = null; }
+    }
+    loader(true, tl('SENDING…'));
+    let r = { ok: false };
+    try {
+        const res = await fetch(w.replace(/\/$/, '') + '/dayreport', { method: 'POST', headers: { authorization: 'Bearer ' + await auth.currentUser.getIdToken(), 'content-type': 'application/json' },
+            body: JSON.stringify({ project: KEEP_ENV.firebaseConfig.projectId, tenant: S.tenant, day: d, text: msgTl(S.closeDayMsg), pdf, fileName }) });
+        r = await res.json().catch(() => ({ ok: false }));
+    } catch (e) {}
+    loader(false);
+    if (r.ok) toast(`✅ ${tl('Day report sent on WhatsApp to the owner and admins')}${r.sent > 1 ? ` (${r.sent})` : ''}`);
+    return !!r.ok;
 }
 function dayReportPdf(d) {
     const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'mm', format: 'a5' }), W = 148, M = 12;

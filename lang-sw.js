@@ -710,7 +710,7 @@ KeepLang.add({
 
 // WhatsApp sending from Keep's number
 KeepLang.add({
-  'SENDING…': 'INATUMA…', 'Sent on WhatsApp to': 'Imetumwa kwa WhatsApp kwa', 'Opening WhatsApp instead.': 'Inafungua WhatsApp badala yake.', 'Could not send automatically': 'Imeshindikana kutuma moja kwa moja',
+  'SENDING…': 'INATUMA…', 'Sent on WhatsApp to': 'Imetumwa kwa WhatsApp kwa', 'Day report sent on WhatsApp to the owner and admins': 'Ripoti ya siku imetumwa WhatsApp kwa mmiliki na wasimamizi', 'Opening WhatsApp instead.': 'Inafungua WhatsApp badala yake.', 'Could not send automatically': 'Imeshindikana kutuma moja kwa moja',
   'Send receipt on WhatsApp': 'Tuma risiti kwa WhatsApp', 'Send receipt (PDF) on WhatsApp': 'Tuma risiti (PDF) kwa WhatsApp', 'customer': 'mteja',
   "Not included in this shop's plan": 'Haimo kwenye mpango wa duka hili', "PDF receipts are not in this shop's plan": 'Risiti za PDF hazimo kwenye mpango wa duka hili',
   "This month's receipt allowance is used up": 'Risiti za mwezi huu zimeisha', "Today's WhatsApp limit is reached": 'Kikomo cha WhatsApp cha leo kimefikiwa', 'That number does not look right': 'Namba hiyo si sahihi',
