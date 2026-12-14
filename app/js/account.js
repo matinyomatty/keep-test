@@ -194,11 +194,11 @@ function shopServices() {
 function renderWaFormats() {
     const box = $('waFmt'); if (!box) return;
     const sv = shopServices(), st = S.tenantInfo.settings || {};
-    const rep = st.waReport || 'text', rec = st.waReceipts || (sv.receipts === 'manual' ? 'off' : 'text');
+    const rep = st.waReport || 'text', rec = st.waReceipts || (sv.receipts === 'manual' ? 'off' : 'pdf');
     const seg = (key, cur, opts) => `<div class="wa-seg">${opts.map(([v, label, ok]) =>
         `<button type="button" class="${v === cur && ok ? 'on' : ''}" ${ok ? `onclick="setWaFmt('${key}','${v}')"` : 'disabled title="Upgrade your plan"'}>${ok ? '' : '🔒 '}${label}</button>`).join('')}</div>`;
     const repOk = sv.dailyReport !== 'off', pdfRep = sv.dailyReport === 'both';
-    const recOk = sv.receipts !== 'manual', pdfRec = sv.receipts === 'both';
+    const recOk = sv.receipts !== 'manual', pdfRec = recOk;
     box.innerHTML = `
         <div class="field-group"><span class="field-label">Daily report on WhatsApp</span>
             ${repOk ? seg('waReport', rep, [['text', 'Text', true], ['pdf', 'PDF', pdfRep]]) : '<div class="hint gray">🔒 Not in your plan. Ask Keep to upgrade.</div>'}</div>

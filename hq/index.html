@@ -229,7 +229,7 @@
             <div>
                 <span class="section-label">Plans & limits</span>
                 <div class="card">
-                    <div style="font-size:.7rem;color:var(--gray);margin-bottom:8px;">What each plan includes. "Text or PDF" lets the shop owner pick the format in their till Settings. Staff and items: 0 = unlimited. Changing a plan here doesn't change existing shops until you re-save their plan (Shops → Edit).</div>
+                    <div style="font-size:.7rem;color:var(--gray);margin-bottom:8px;">What each plan includes. Receipts are PDF on every plan (the owner can switch automatic receipts to text in their till Settings). "Text or PDF" daily reports let the owner pick in Settings. Staff and items: 0 = unlimited. Changing a plan here doesn't change existing shops until you re-save their plan (Shops → Edit).</div>
                     <div id="planRows"></div>
                     <div class="row-btns" style="margin-top:6px;margin-bottom:0;">
                         <button class="btn" onclick="addPlanRow()">➕ Add plan</button>
@@ -383,7 +383,7 @@ const DEFAULT_CONFIG = {
         { id: 'starter', name: 'Starter', price: 10000, maxStaff: 2, maxProducts: 0,
           services: { dailyReport: 'text', receipts: 'manual', receiptQuota: 0, debtReminders: false, alerts: false } },
         { id: 'business', name: 'Business', price: 20000, maxStaff: 5, maxProducts: 0,
-          services: { dailyReport: 'both', receipts: 'text', receiptQuota: 300, debtReminders: true, alerts: false } },
+          services: { dailyReport: 'both', receipts: 'both', receiptQuota: 300, debtReminders: true, alerts: false } },
         { id: 'pro', name: 'Pro', price: 30000, maxStaff: 10, maxProducts: 0,
           services: { dailyReport: 'both', receipts: 'both', receiptQuota: 600, debtReminders: true, alerts: true } }
     ],
@@ -482,7 +482,7 @@ const SVC_DEFAULT = { dailyReport: 'off', receipts: 'manual', receiptQuota: 0, d
 const normSvc = sv => { sv = { ...SVC_DEFAULT, ...(sv || {}) }; if (sv.dailyReport === 'pdf') sv.dailyReport = 'both'; if (sv.receipts === 'pdf') sv.receipts = 'both'; return sv; };
 const planServices = p => normSvc(p && p.services);
 const planLimits = p => ({ maxStaff: Number(p.maxStaff) || 0, maxProducts: Number(p.maxProducts) || 0 });
-const RECEIPT_LABEL = { manual: 'WhatsApp button (manual)', text: 'Automatic · text', both: 'Automatic · text or PDF (shop chooses)' };
+const RECEIPT_LABEL = { manual: 'WhatsApp button (manual) · PDF', text: 'Automatic · PDF', both: 'Automatic · PDF' };
 const REPORT_LABEL = { off: 'Off', text: 'Text', both: 'Text or PDF (shop chooses)' };
 function servicesText(sv) {
     sv = normSvc(sv);
@@ -1252,7 +1252,7 @@ const planRow = p => { const sv = planServices(p); return `<div class="plan-row"
     <button class="tiny" style="color:var(--red);padding:9px;" title="Remove plan" onclick="this.parentElement.remove()">✕</button>
     <div class="svc">
         <div><label>Daily report</label><select data-k="dailyReport">${opt('off', sv.dailyReport, 'Off')}${opt('text', sv.dailyReport, 'Text only')}${opt('both', sv.dailyReport, 'Text or PDF')}</select></div>
-        <div><label>Receipts</label><select data-k="receipts">${opt('manual', sv.receipts, 'Manual button only')}${opt('text', sv.receipts, 'Automatic · text only')}${opt('both', sv.receipts, 'Automatic · text or PDF')}</select></div>
+        <div><label>Receipts</label><select data-k="receipts">${opt('manual', sv.receipts, 'Manual button · PDF')}${opt('both', sv.receipts === 'text' ? 'both' : sv.receipts, 'Automatic · PDF')}</select></div>
         <div><label>Receipts / month</label><input data-k="receiptQuota" type="number" inputmode="numeric" value="${sv.receiptQuota || 0}"></div>
         <label class="ck"><input type="checkbox" data-k="debtReminders" ${sv.debtReminders ? 'checked' : ''}> Debt reminders</label>
         <label class="ck"><input type="checkbox" data-k="alerts" ${sv.alerts ? 'checked' : ''}> Stock & cash-up alerts</label>
