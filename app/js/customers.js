@@ -356,7 +356,7 @@ function previewReceipt() {
     const pw = $('setPaper') ? Number($('setPaper').value) : 0;
     receiptPdf({ kind: 'pos', receiptNo: 'SAMPLE-0001', items, total, cash: total, mobile: 0, credit: 0, discount: 0, staffName: S.me ? S.me.name : '', customer: { name: 'Sample Customer', phone: '' }, createdAt: { toMillis: () => Date.now(), toDate: () => new Date() } }, { paperWidth: pw });
 }
-// Receipts always go to the customer on WhatsApp: as a PDF file (the default), or as a text message.
+// Receipts always go to the customer on WhatsApp as a PDF file (text only if the PDF can't be made, e.g. offline).
 // Keep asks for the number every time (filled in when the customer is known).
 async function receiptMenu(s, afterSale) {
     if (!s) return;
@@ -376,8 +376,8 @@ async function receiptMenu(s, afterSale) {
         return doc ? sendReceiptPdf(s, to, doc) : openWa(to, receiptText(s));
     }
     let how = await choose(`${head}<b class="notr">${esc(s.receiptNo || '')}</b>${afterSale ? '' : ' · ' + fmt(s.total)}${s.customer ? '<br><span class="notr">' + esc(s.customer.name) + '</span>' : ''}`,
-        [['pdf', '📄 ' + tl('WhatsApp · PDF'), 'var(--pos)'], ['text', '💬 ' + tl('WhatsApp · text'), 'var(--blue)']], afterSale ? tl('No receipt') : undefined);
-    if (how !== 'text' && how !== 'pdf') return;
+        [['pdf', '📄 ' + tl('WhatsApp · PDF'), 'var(--pos)']], afterSale ? tl('No receipt') : undefined);
+    if (how !== 'pdf') return;
     if (how === 'pdf' && !window.jspdf) { toast(tl('PDF is not available right now (check the internet). Sending as text.'), 'err'); how = 'text'; }
     // PDF: straight to the share menu with the PDF attached — pick WhatsApp and the customer's chat
     if (how === 'pdf') { const doc = receiptPdf(s, { returnDoc: true }); if (doc) return sendReceiptPdf(s, null, doc); how = 'text'; }

@@ -44,8 +44,8 @@ function waCloud(kind = 'receipt') {
     if (kind === 'invite') return isAdmin();   // setup codes for new sellers: every plan, owners only
     return false;
 }
-// Receipts are PDF by default on every automatic plan; text only if the owner picked Text in Settings
-const waPdfReceipts = () => shopServices().receipts !== 'manual' && ((S.tenantInfo.settings || {}).waReceipts || 'pdf') === 'pdf';
+// Receipts are always PDF (no text receipts)
+const waPdfReceipts = () => shopServices().receipts !== 'manual';
 const WA_ERR = { not_in_plan: 'Not included in this shop\'s plan', pdf_not_in_plan: 'PDF receipts are not in this shop\'s plan', quota: 'This month\'s receipt allowance is used up', daily_limit: 'Today\'s WhatsApp limit is reached', bad_number: 'That number does not look right', not_in_shop: 'Your login cannot send for this shop', not_signed_in: 'Please sign in again', shop_not_active: 'This shop is not active', pdf_too_big: 'The PDF is too big', twilio: 'WhatsApp did not accept the message' };
 async function waSend(to, kind, vars, opts = {}) {
     try {

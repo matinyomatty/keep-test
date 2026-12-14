@@ -194,7 +194,7 @@ function shopServices() {
 function renderWaFormats() {
     const box = $('waFmt'); if (!box) return;
     const sv = shopServices(), st = S.tenantInfo.settings || {};
-    const rep = st.waReport || 'text', rec = st.waReceipts || (sv.receipts === 'manual' ? 'off' : 'pdf');
+    const rep = st.waReport || 'text', rec = st.waReceipts === 'off' ? 'off' : (sv.receipts === 'manual' ? 'off' : 'pdf');   // receipts are always PDF (an old 'text' choice counts as PDF)
     const seg = (key, cur, opts) => `<div class="wa-seg">${opts.map(([v, label, ok]) =>
         `<button type="button" class="${v === cur && ok ? 'on' : ''}" ${ok ? `onclick="setWaFmt('${key}','${v}')"` : 'disabled title="Upgrade your plan"'}>${ok ? '' : '🔒 '}${label}</button>`).join('')}</div>`;
     const repOk = sv.dailyReport !== 'off', pdfRep = sv.dailyReport === 'both';
@@ -203,7 +203,7 @@ function renderWaFormats() {
         <div class="field-group"><span class="field-label">Daily report on WhatsApp</span>
             ${repOk ? seg('waReport', rep, [['text', 'Text', true], ['pdf', 'PDF', pdfRep]]) : '<div class="hint gray">🔒 Not in your plan. Ask Keep to upgrade.</div>'}</div>
         <div class="field-group"><span class="field-label">Receipts to customers${recOk && sv.receiptQuota ? ` · ${sv.receiptQuota}/month` : ''}</span>
-            ${recOk ? seg('waReceipts', rec, [['off', 'Off', true], ['text', 'Text', true], ['pdf', 'PDF', pdfRec]]) : '<div class="hint gray">Your plan uses the WhatsApp button on each sale. Automatic receipts need an upgrade.</div>'}</div>
+            ${recOk ? seg('waReceipts', rec, [['off', 'Off', true], ['pdf', 'On · PDF', pdfRec]]) : '<div class="hint gray">Your plan uses the WhatsApp button on each sale. Automatic receipts need an upgrade.</div>'}</div>
         ${sv.alerts ? `<div class="field-group"><span class="field-label">Alerts to the owner (refunds, voids, low stock)</span>
             ${seg('waAlerts', st.waAlerts === 'off' ? 'off' : 'on', [['on', 'On', true], ['off', 'Off', true]])}</div>` : ''}
         ${(repOk && !pdfRep) || (recOk && !pdfRec) ? '<div class="hint gray" style="margin-top:-4px;">🔒 PDF needs a higher plan.</div>' : ''}`;
