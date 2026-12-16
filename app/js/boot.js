@@ -85,6 +85,27 @@ window.addEventListener('beforeinstallprompt', e => {
 function doInstall() { $('installBanner').classList.remove('show'); if (installPrompt) { installPrompt.prompt(); installPrompt = null; } }
 function dismissInstall() { $('installBanner').classList.remove('show'); sSet('matinyo.installDismissed', '1'); }
 
-renderLogin();
-detectDevice();
-loader(true, 'STARTING...');
+// Every part of the till must have loaded. On a weak signal one file can fail (e.g. stock.js gives
+// "Can't find variable: renderInventory"). Reload once to fetch it again; if that fails, say so.
+const PART_CHECK = { core: 'usageAdd', login: 'normPhone', sell: 'renderDashboard', stock: 'renderInventory', money: 'entryDayField', deliveries: 'restockSerialCount', 'reports-centre': 'rpPreset', returns: 'todaySalesFig', scanner: 'beep', customers: 'openCustomers', closing: 'serialLookup', account: 'subState', 'excel-labels': 'cellDate', services: 'earnedBy', barbershop: 'applyBarberShell' };
+const PARTS_MISSING = Object.keys(PART_CHECK).filter(p => typeof window[PART_CHECK[p]] !== 'function');
+function partsOk() {
+    if (!PARTS_MISSING.length) { try { sessionStorage.removeItem('keep.partReload'); } catch (e) {} return true; }
+    let last = 0; try { last = Number(sessionStorage.getItem('keep.partReload')) || 0; } catch (e) {}
+    if (navigator.onLine && Date.now() - last > 60000) {
+        try { sessionStorage.setItem('keep.partReload', String(Date.now())); } catch (e) {}
+        location.reload(); return false;
+    }
+    try { if (typeof reportProblem === 'function') reportProblem('crash', 'App parts did not load: ' + PARTS_MISSING.join(', '), 'boot.js'); } catch (e) {}
+    const sw = !!(window.KeepLang && KeepLang.lang === 'sw');
+    document.body.innerHTML = '<div style="font-family:sans-serif;padding:40px 24px;text-align:center"><h2>' + (sw ? 'Keep haijafunguka kikamilifu' : 'Keep did not load fully') + '</h2><p>' +
+        (sw ? 'Sehemu ya programu haikupakuliwa. Hakikisha intaneti ipo, kisha bonyeza hapa chini.' : 'Part of the app failed to download. Check the internet, then tap below.') +
+        '</p><button onclick="location.reload()" style="padding:14px 28px;font-size:16px;border-radius:10px;border:0;background:#1F5BFF;color:#fff">' + (sw ? 'Fungua Keep tena' : 'Reload Keep') + '</button></div>';
+    return false;
+}
+
+if (partsOk()) {
+    renderLogin();
+    detectDevice();
+    loader(true, 'STARTING...');
+}

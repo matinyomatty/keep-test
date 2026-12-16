@@ -252,6 +252,7 @@ async function saveNewPin() {
 function leaveSetPin() { S.resetCode = null; $('setPinPage').style.display = 'none'; if (!auth.currentUser) showLogin(); else location.reload(); }
 
 auth.onAuthStateChanged(async user => {
+    if (typeof PARTS_MISSING !== 'undefined' && PARTS_MISSING.length) return;   // boot.js is reloading or showing 'did not load'
     stopListeners();
     if (S.resetCode) { loader(false); if ($('setPinPage').style.display !== 'flex') openSetPin(); return; }
     if (!user) { location.replace('../' + (location.search.includes('mode=') ? location.search : '')); return; }
