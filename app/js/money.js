@@ -296,8 +296,13 @@ async function applyImport(id, im) {
         const label = lines.map(l => `${l.name}${Number(l.qty) !== 1 ? ' ×' + l.qty : ''} ${n0(l.amount)}`).join(', ').slice(0, 900);
         if (im.type === 'expenses') {
             writeEntries(b, lines.map(l => ({ type: 'expense', category: l.category || 'Other', from: 'cash', to: null, amount: Math.round(l.amount), note: `${l.name} · WhatsApp${who}`, day })));
-        } else if (im.type === 'savings') {
-            writeEntries(b, lines.map(l => ({ type: 'savings', category: 'Savings', from: 'cash', to: 'savings', amount: Math.round(l.amount), note: `WhatsApp${who}`, day })));
+        } else if (im.type === 'savings' || im.type === 'banking') {
+            // "akiba / benki" on WhatsApp means cash taken from the drawer to the BANK. Bank → savings is a separate
+            // move made in the app (Money → Savings, or Close month). Only an import marked dest:'savings' goes to savings.
+            const toSav = im.dest === 'savings';
+            writeEntries(b, lines.map(l => toSav
+                ? { type: 'savings', category: 'Savings', from: 'cash', to: 'savings', amount: Math.round(l.amount), note: `WhatsApp${who}`, day }
+                : { type: 'banking', category: 'Bank In', from: 'cash', to: 'bank', amount: Math.round(l.amount), note: `WhatsApp${who}`, day }));
         } else if (im.type === 'sales') {
             const mobile = im.money ? lines.filter(l => l.category === 'mobile').reduce((a, l) => a + Math.round(l.amount), 0) : 0, cash = total - mobile;
             const sref = col('sales').doc(), why = src('sales', sref.id);
@@ -322,7 +327,7 @@ async function applyImport(id, im) {
             writeEntries(b, [{ type: 'expense', category: 'Supplier', from: 'cash', to: null, amount: total, note: `${im.supplier ? im.supplier + ': ' : ''}${label} · WhatsApp${who}`, day }]);
         } else throw new Error('unknown import type ' + im.type);
         b.update(ref, { status: 'applied', appliedAt: now(), appliedBy: S.me.name });
-        const T = { sales: 'Sales', purchases: 'Purchases', expenses: 'Expenses', savings: 'Savings' };
+        const T = { sales: 'Sales', purchases: 'Purchases', expenses: 'Expenses', savings: im.dest === 'savings' ? 'Savings' : 'Banked', banking: 'Banked' };
         commit(b, `📲 WhatsApp: ${tl(T[im.type])} ${fmt(total)} ${tl('recorded')}`, { label: `WhatsApp ${T[im.type]} ${fmt(total)}${who}` });
     } catch (e) {
         reportProblem('import', e);
