@@ -365,6 +365,7 @@ ${isBarberMode() ? `💈 Barbers earned: ${n0(dcut.cost)}\n💸 Other expenses: 
 Closed by ${S.me.name}`;
 
     S.closeDayDay = d;
+    S.closeDayData = { d, x, fp, counted, bal, outItems, lowItems, by: S.me.name };
     $('cdStep1').classList.add('hidden'); $('cdStep2').classList.remove('hidden');
     sendDayReport();
 }
@@ -414,41 +415,127 @@ async function autoDayReport() {
     if (r.ok) toast(`✅ ${tl('Day report sent on WhatsApp to the owner and admins')}${r.sent > 1 ? ` (${r.sent})` : ''}`);
     return !!r.ok;
 }
+// One-page A4 day report, branded as the shop's own: logo + shop name on top, "Keep." small in the footer.
 function dayReportPdf(d) {
-    const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'mm', format: 'a5' }), W = 148, M = 12;
-    // the PDF fonts have no emoji or arrows: keep the words, drop the pictures
-    const clean = s => String(s).replace(/\*/g, '').replace(/→/g, '->').replace(/[✓✔]/g, 'OK')
+    const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'mm', format: 'a4' }), W = 210, M = 16;
+    const D = S.closeDayData && S.closeDayData.d === d ? S.closeDayData : {};
+    const x = D.x || dayFig(d), fp = D.fp || { otherExpense: x.expense }, bal = D.bal || S.balances || {}, counted = D.counted || {};
+    const st = S.tenantInfo.settings || {}, shop = S.tenantInfo.name || S.tenant;
+    const clean = s => String(s == null ? '' : s).replace(/\*/g, '').replace(/→/g, '->').replace(/[✓✔]/g, '')
         .replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/\s+/g, ' ').trim();
-    const lines = msgTl(S.closeDayMsg).split('\n');
-    let y = 16;
-    doc.setFillColor(11, 13, 18); doc.rect(0, 0, W, 26, 'F');
-    doc.setTextColor(255, 198, 41); doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
-    doc.text(clean(S.tenantInfo.name || S.tenant), M, 12);
-    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
-    doc.text(`${clean(tl("Day report"))} · ${clean(msgTl(prettyDay(d)))}`, M, 19);
-    y = 34; doc.setTextColor(17, 24, 39);
-    const row = (label, value, bold) => {
-        if (y > 196) { doc.addPage(); y = 16; }
-        doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(bold ? 11 : 9.5);
-        const lw = doc.splitTextToSize(label, value ? 80 : W - 2 * M);
-        doc.text(lw, M, y);
-        if (value) doc.text(value, W - M, y, { align: 'right' });
-        y += lw.length * (bold ? 5.2 : 4.6) + 1.2;
+    const SW = { 'Daily Report': 'Ripoti ya Siku', 'Sales': 'Mauzo', 'Money in': 'Mapato', 'Expenses': 'Matumizi', 'Sales by payment': 'Mauzo kwa malipo',
+        'Cash': 'Taslimu', 'Lipa kwa simu': 'Lipa kwa simu', 'On credit': 'Kwa mkopo', 'Total': 'Jumla', 'receipts': 'risiti', 'Top items': 'Zilizouzwa zaidi',
+        'Cash in drawer': 'Pesa kwenye droo', 'Expected': 'Inayotarajiwa', 'Counted': 'Iliyohesabiwa', 'Difference': 'Tofauti', 'Cash balance': 'Salio la taslimu',
+        'Simu balance': 'Salio la simu', 'Money out': 'Pesa zilizotoka', 'Stock bought': 'Mzigo ulionunuliwa', 'To savings': 'Akiba', 'Banked': 'Benki',
+        'Barbers earned': 'Malipo ya vinyozi', 'Running low': 'Zinakaribia kuisha', 'Out of stock': 'Zimeisha', 'left': 'zimebaki', 'Closed by': 'Imefungwa na', 'Powered by': 'Inaendeshwa na' };
+    const L = s => clean(isSw() ? (SW[s] || tl(s)) : s);
+    const n = v => n0(Math.round(Number(v) || 0));
+    const INK = [14, 18, 32], GREY = [107, 115, 133], LINE = [232, 234, 239];
+    const font = (size, style, rgb) => { doc.setFont('helvetica', style || 'normal'); doc.setFontSize(size); doc.setTextColor(...(rgb || INK)); };
+
+    // ─ Header: shop logo (or initials) + shop name
+    doc.setFillColor(...INK); doc.rect(0, 0, W, 34, 'F');
+    doc.setFillColor(255, 196, 0); doc.rect(0, 34, W, 1.8, 'F');
+    let drewLogo = false;
+    if (st.logo) {
+        try {
+            const p = doc.getImageProperties(st.logo), f = Math.min(20 / p.width, 20 / p.height), w = p.width * f, h = p.height * f;
+            doc.setFillColor(255, 255, 255); doc.roundedRect(M, 6, 22, 22, 3, 3, 'F');
+            doc.addImage(st.logo, p.fileType || 'PNG', M + 11 - w / 2, 17 - h / 2, w, h); drewLogo = true;
+        } catch (e) { drewLogo = false; }
+    }
+    if (!drewLogo) {
+        const ini = clean(shop).split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'K';
+        doc.setFillColor(255, 255, 255); doc.setDrawColor(255, 196, 0); doc.setLineWidth(1.2); doc.circle(M + 11, 17, 10.4, 'FD');
+        font(13, 'bold'); doc.text(ini, M + 11, 19.4, { align: 'center' });
+    }
+    const nx = M + 28, maxNameW = W - M - 58 - nx;
+    font(18, 'bold', [255, 255, 255]);
+    doc.text(doc.splitTextToSize(clean(shop), maxNameW)[0], nx, st.address ? 16.5 : 19);
+    if (st.address) { font(9, 'normal', [181, 188, 203]); doc.text(doc.splitTextToSize(clean(st.address), maxNameW)[0], nx, 22.5); }
+    font(13, 'bold', [255, 255, 255]); doc.text(L('Daily Report'), W - M, 16, { align: 'right' });
+    font(9, 'normal', [181, 188, 203]); doc.text(clean(msgTl(prettyDay(d))), W - M, 22, { align: 'right' });
+
+    // ─ Two boxes: sales and expenses
+    const gap = 12, cw = (W - 2 * M - gap) / 2, c1 = M, c2 = M + cw + gap;
+    const expenses = (Number(fp.otherExpense) || 0) + (Number(fp.barbers) || 0);
+    const box = (bx, label, value, main) => {
+        if (main) { doc.setFillColor(30, 91, 255); doc.roundedRect(bx, 46, cw, 22, 3, 3, 'F'); }
+        else { doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.roundedRect(bx, 46, cw, 22, 3, 3, 'S'); }
+        font(8, 'bold', main ? [213, 224, 255] : GREY); doc.setCharSpace(0.3); doc.text(label.toUpperCase(), bx + 6, 54); doc.setCharSpace(0);
+        font(9, 'bold', main ? [213, 224, 255] : GREY); doc.text('TSh', bx + 6, 62.5);
+        font(17, 'bold', main ? [255, 255, 255] : INK); doc.text(n(value), bx + 6 + doc.getTextWidth('TSh ') * 9 / 17 + 1.5, 62.5);
     };
-    lines.slice(1).forEach(raw => {
-        const t = clean(raw);
-        if (!t) { y += 2.5; return; }
-        if (/^━+$/.test(raw.trim())) { doc.setDrawColor(200); doc.line(M, y - 2.5, W - M, y - 2.5); y += 2; return; }
-        const parts = t.split(/ [·|] /);
-        parts.forEach(p => {
-            const i = p.lastIndexOf(': ');
-            const bold = /profit|faida/i.test(p);
-            if (i > 0 && !/ vs | dhidi ya /i.test(p)) row(p.slice(0, i), p.slice(i + 2), bold);
-            else row(p, '', bold);
+    box(c1, L(isBarberMode() ? 'Money in' : 'Sales'), x.sales, true);
+    box(c2, L('Expenses'), expenses, false);
+
+    // ─ Sections
+    const section = (sx, y, title, rows) => {
+        font(10.5, 'bold'); doc.text(title, sx, y);
+        doc.setDrawColor(...INK); doc.setLineWidth(0.5); doc.line(sx, y + 2.6, sx + cw, y + 2.6);
+        y += 9;
+        rows.forEach((r, i) => {
+            font(10, r.bold ? 'bold' : 'normal'); doc.text(doc.splitTextToSize(r.l, cw - 32)[0], sx, y);
+            font(10, 'bold', r.color || INK); doc.text(r.v, sx + cw, y, { align: 'right' });
+            if (i < rows.length - 1) { doc.setDrawColor(...LINE); doc.setLineWidth(0.25); doc.line(sx, y + 3, sx + cw, y + 3); }
+            y += 7.6;
         });
-    });
-    doc.setFontSize(7.5); doc.setTextColor(120);
-    doc.text('Keep · keep.co.tz', W / 2, 204, { align: 'center' });
+        return y;
+    };
+    // left: payments, top items
+    const pay = [{ l: L('Cash'), v: n(x.cash) }, { l: L('Lipa kwa simu'), v: n(x.mobile) }];
+    if (x.credit) pay.push({ l: L('On credit'), v: n(x.credit) });
+    pay.push({ l: `${L('Total')}${x.tx ? ` (${x.tx} ${L('receipts')})` : ''}`, v: n(x.sales), bold: true });
+    let yl = section(c1, 80, L('Sales by payment'), pay);
+    if (d === dayStr()) {
+        const tot = {};
+        (S.todaySales || []).filter(s => s.kind === 'pos' && !s.voided).forEach(s => (s.items || []).forEach(i => {
+            const k = clean(i.name); if (k) tot[k] = (tot[k] || 0) + (Number(i.subtotal) || (Number(i.unitPrice) || 0) * (Number(i.qty) || 0));
+        }));
+        const top = Object.entries(tot).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        if (top.length) yl = section(c1, yl + 7, L('Top items'), top.map(([k, v]) => ({ l: k, v: n(v) })));
+    }
+    // right: cash in drawer, money out
+    let drawer;
+    if (counted.cash != null) {
+        const diff = counted.cash - (Number(bal.cash) || 0), ok = Math.abs(diff) < 1;
+        drawer = [{ l: L('Expected'), v: n(bal.cash) }, { l: L('Counted'), v: n(counted.cash) },
+            { l: L('Difference'), v: ok ? '0' : (diff > 0 ? '+ ' : '- ') + n(Math.abs(diff)), bold: true, color: ok ? [18, 161, 80] : [217, 58, 58] }];
+    } else drawer = [{ l: L('Cash balance'), v: n(bal.cash) }, { l: L('Simu balance'), v: n(bal.mobile) }];
+    let yr = section(c2, 80, L('Cash in drawer'), drawer);
+    const out = [{ l: L('Expenses'), v: n(fp.otherExpense) }];
+    if (fp.barbers) out.push({ l: L('Barbers earned'), v: n(fp.barbers) });
+    if (x.supplier && !isBarberMode()) out.push({ l: L('Stock bought'), v: n(x.supplier) });
+    if (x.toSavings) out.push({ l: L('To savings'), v: n(x.toSavings) });
+    if (x.bankIn) out.push({ l: L('Banked'), v: n(x.bankIn) });
+    yr = section(c2, yr + 7, L('Money out'), out);
+
+    // ─ Running low / out of stock
+    let y = Math.max(yl, yr) + 6;
+    const low = [...(D.outItems || []).map(p => `${clean(p.name)} (${L('Out of stock').toLowerCase()})`),
+        ...(D.lowItems || []).map(p => `${clean(p.name)} (${q3 ? q3(Number(p.stock) || 0) : p.stock} ${L('left')})`)];
+    if (low.length) {
+        const shown = low.slice(0, 12).join(', ') + (low.length > 12 ? ` +${low.length - 12}` : '');
+        font(10, 'bold'); const lab = L('Running low') + ': ', lw = doc.getTextWidth(lab);
+        font(10, 'normal'); const lines = doc.splitTextToSize(shown, W - 2 * M - 12 - lw);
+        const h = 8 + lines.length * 5;
+        doc.setFillColor(255, 246, 214); doc.roundedRect(M, y, W - 2 * M, h, 3, 3, 'F');
+        font(10, 'bold'); doc.text(lab, M + 6, y + 6.6);
+        font(10, 'normal'); lines.forEach((t, i) => doc.text(t, M + 6 + lw, y + 6.6 + i * 5));
+    }
+
+    // ─ Footer: who closed it, and "Powered by Keep."
+    doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.line(M, 283, W - M, 283);
+    const at = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    font(8, 'normal', GREY); doc.text(`${L('Closed by')} ${clean(D.by || (S.me && S.me.name) || '')} · ${at}`, M, 288);
+    const tail = ' · keep.co.tz', pre = L('Powered by') + ' ';
+    font(8, 'normal'); const wTail = doc.getTextWidth(tail), wPre = doc.getTextWidth(pre);
+    font(9.5, 'bold'); const wK = doc.getTextWidth('Keep'), wDot = doc.getTextWidth('.');
+    let fx = W - M - wTail - wDot - wK - wPre;
+    font(8, 'normal', GREY); doc.text(pre, fx, 288); fx += wPre;
+    font(9.5, 'bold', INK); doc.text('Keep', fx, 288); fx += wK;
+    font(9.5, 'bold', [255, 196, 0]); doc.text('.', fx, 288); fx += wDot;
+    font(8, 'normal', GREY); doc.text(tail, fx, 288);
     return doc;
 }
 function shareText(text) {
