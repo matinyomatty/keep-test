@@ -1,7 +1,8 @@
 // Keep — lets the installed app open even when the internet is down.
 // The till (/app/) and barbershop (/barber/) have their own workers; this one covers sign-in and HQ.
 // Firebase keeps its own offline copy of the data; this file only saves the app's pages.
-const CACHE = 'keep-root-v5';
+const CACHE = 'keep-root-v6';
+const LIB_HOSTS = ['www.gstatic.com', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'unpkg.com'];
 const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/lang.js', '/lang-sw.js', '/env.js'];
 
 self.addEventListener('install', e => {
@@ -27,6 +28,8 @@ self.addEventListener('fetch', e => {
       .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('/') : undefined))));
     return;
   }
+  // Anything else from another site (e.g. the Keep server: sender status, trials) must always be live — never a saved copy.
+  if (url.origin !== location.origin && !LIB_HOSTS.includes(url.hostname)) return;
   // Libraries, fonts, icons: saved copy first, refreshed in the background.
   e.respondWith(caches.match(req).then(cached => {
     const fresh = fetch(req).then(res => {

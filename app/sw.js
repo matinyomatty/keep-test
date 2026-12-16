@@ -1,6 +1,7 @@
 // Keep till — keeps the app opening when the internet is down.
 // Sales themselves are stored offline by Firebase; this file only caches the app's own files.
-const CACHE = 'keep-app-v72';
+const CACHE = 'keep-app-v73';
+const LIB_HOSTS = ['www.gstatic.com', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'unpkg.com'];
 const PARTS = ['core', 'login', 'sell', 'stock', 'money', 'deliveries', 'reports-centre', 'returns', 'scanner', 'customers', 'closing', 'account', 'excel-labels', 'services', 'barbershop', 'boot'];
 const SHELL = ['./', './index.html', './app.css', './help.html', './help-barber.js', ...PARTS.map(p => './js/' + p + '.js'), './icon-192.png', './icon-512.png', '../lang.js', '../lang-sw.js', '../env.js'];
 
@@ -30,6 +31,8 @@ self.addEventListener('fetch', e => {
         return;
     }
 
+    // Anything else from another site (e.g. the Keep server) must always be live — never a saved copy.
+    if (!LIB_HOSTS.includes(url.hostname)) return;
     // Libraries, fonts and icons: use the saved copy, refresh it in the background.
     e.respondWith(caches.match(req).then(cached => {
         const fresh = fetch(req).then(res => {
