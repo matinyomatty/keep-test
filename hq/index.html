@@ -207,6 +207,8 @@
         <div class="card" id="hProblems"><div class="empty">Loading…</div></div>
         <span class="section-label">Tills · app version and last seen</span>
         <div class="card" id="hTills"><div class="empty">Loading…</div></div>
+        <span class="section-label">Use per shop · <select id="hUseMonth" onchange="loadUsage()" style="font-size:.75rem;padding:2px 6px;border-radius:8px;"></select> <button class="tiny" style="margin-left:6px;" onclick="loadUsage()">🔄</button></span>
+        <div class="card" id="hUse" style="overflow-x:auto;"><div class="empty">Open this tab to count.</div></div>
     </div>
 
     <!-- SHOPS -->
@@ -618,6 +620,7 @@ function start() {
 }
 
 function go(p) {
+    if (p === 'health' && !V.useLoaded) { V.useLoaded = true; loadUsage(); }
     document.querySelectorAll('.page').forEach(x => x.classList.toggle('active', x.id === 'p-' + p));
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.p === p));
     window.scrollTo(0, 0);
@@ -627,6 +630,32 @@ function renderAll() { renderOverview(); renderShops(); renderPayments(); }
 // ════════════════════════════════════════════════
 //  HEALTH
 // ════════════════════════════════════════════════
+// Use per shop for one month: which parts of Keep each shop really uses (counted from its records, on demand)
+async function loadUsage() {
+    const box = $('hUse'), sel = $('hUseMonth'); if (!box || !sel) return;
+    if (!sel.options.length) {
+        const d = new Date(); for (let i = 0; i < 6; i++) { const m = new Date(d.getFullYear(), d.getMonth() - i, 15).toISOString().slice(0, 7); sel.add(new Option(m, m)); }
+    }
+    const m = sel.value, from = m + '-01', to = m + '-31';
+    const shops = V.tenants.filter(t => t.status !== 'archived');
+    box.innerHTML = '<div class="empty">Counting…</div>';
+    try {
+        const rows = await Promise.all(shops.map(async t => {
+            const T = db.collection('tenants').doc(t.id), rng = c => T.collection(c).where('day', '>=', from).where('day', '<=', to).get();
+            const [s, e, im, d, st] = await Promise.all([rng('sales'), rng('entries'), rng('imports'), rng('days'), T.collection('staff').get()]);
+            const sales = s.docs.map(x => x.data()).filter(x => !x.voided);
+            const days = d.docs.map(x => x.data());
+            return { t, pos: sales.filter(x => x.kind === 'pos').length, manual: sales.filter(x => x.kind === 'manual' && x.source !== 'whatsapp').length,
+                wa: im.size, money: e.size, credit: sales.filter(x => (Number(x.credit) || 0) > 0).length,
+                sold: new Set(sales.map(x => x.day)).size, closed: days.filter(x => x.closing).length,
+                logins: st.docs.filter(x => x.data().active).length };
+        }));
+        const th = ['Shop', 'Days with sales', 'Days closed', 'Till sales', 'Manual sales', 'WhatsApp entries', 'Money entries', 'Credit sales', 'Active logins'];
+        box.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:.78rem;"><tr>${th.map((h, i) => `<th style="text-align:${i ? 'right' : 'left'};padding:4px 6px;color:#6b7280;font-weight:700;">${h}</th>`).join('')}</tr>` +
+            rows.map(r => `<tr style="border-top:1px solid #eee;"><td style="padding:6px;font-weight:700;">${esc(r.t.name || r.t.id)}</td>${[r.sold, r.closed, r.pos, r.manual, r.wa, r.money, r.credit, r.logins].map(v => `<td style="text-align:right;padding:6px;${v ? '' : 'color:#c0c0c0;'}">${v}</td>`).join('')}</tr>`).join('') + '</table>' +
+            '<div style="font-size:.72rem;color:#6b7280;margin-top:8px;">Grey zeros show parts of Keep a shop does not use. Days closed lower than days with sales means cash is not being checked.</div>';
+    } catch (e) { box.innerHTML = `<div class="empty">Could not count: ${esc(e.message || e)}</div>`; }
+}
 function renderHealth(err) {
     if (err) { $('hProblems').innerHTML = $('hTills').innerHTML = `<div class="empty">Can't read health reports yet — publish Firestore rules v23.</div>`; return; }
     const shopName = id => (V.tenants.find(t => t.id === id) || {}).name || id;
