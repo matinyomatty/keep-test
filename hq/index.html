@@ -179,6 +179,10 @@
             <button class="primary green" onclick="openPay()">💳 Record payment</button>
         </div>
         <div id="senderBanner" class="hidden" style="margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#fdecec;color:#9b1c1c;font-weight:600;font-size:.86rem;"></div>
+        <div id="outWrap" class="hidden">
+            <span class="section-label">WhatsApp messages waiting <button class="tiny" style="margin-left:6px;" onclick="loadOutbox()">🔄</button></span>
+            <div class="card" id="outBox"></div>
+        </div>
         <div id="trialWrap" class="hidden">
             <span class="section-label">Free trial requests <button class="tiny" style="margin-left:6px;" onclick="loadTrials()">🔄</button></span>
             <div class="card" id="trialBox"></div>
@@ -854,9 +858,50 @@ async function senderCheck() {
         if (!r.known) { el.classList.add('hidden'); return; }   // older sender that does not check in yet
         const mins = Math.round(r.ageSec / 60);
         el.classList.toggle('hidden', !!r.online);
+        V.senderOnline = !!r.online; loadOutbox();
         el.innerHTML = r.state === 'logged_out' ? '⛔ WhatsApp sender was unlinked from the phone — link it again, messages are waiting.'
             : `⚠️ WhatsApp sender offline${mins ? ` for ${mins < 120 ? mins + ' min' : Math.round(mins / 60) + ' h'}` : ''}${r.device ? ' (' + esc(r.device) + ')' : ''} — receipts are waiting and are lost after 24 h. Check the phone is on, charged and online.`;
     } catch (e) {}
+}
+// Backup path: when the phone sender is down (or a message failed), send waiting messages by hand from any phone.
+V.out = []; V.senderOnline = true;
+async function outboxApi(method, body, q = '') {
+    const api = window.KEEP_ENV.api; if (!api || !auth.currentUser) return null;
+    const r = await fetch(api.replace(/\/$/, '') + '/admin/outbox' + q, { method, cache: 'no-store', headers: { authorization: 'Bearer ' + await auth.currentUser.getIdToken(), 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    return q ? r : r.json();
+}
+async function loadOutbox() {
+    try { const j = await outboxApi('GET'); if (j && j.ok) V.out = j.items; } catch (e) {}
+    renderOutbox();
+}
+function renderOutbox() {
+    const box = $('outBox'); if (!box) return;
+    const now = Date.now(), old = i => !i.at || now - Date.parse(i.at) > 10 * 60000;   // waiting more than 10 minutes
+    const show = V.out.filter(i => i.failed || (!V.senderOnline && old(i)));
+    $('outWrap').classList.toggle('hidden', !show.length);
+    const when = i => i.at ? new Date(i.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    box.innerHTML = `<div style="font-size:.8rem;color:#6b7280;margin-bottom:8px;">${V.senderOnline ? 'These failed to send.' : 'The phone sender is offline.'} Tap <b>Open in WhatsApp</b> to send from your phone, then <b>Done</b>.${show.some(i => i.pdf) ? ' For a PDF, tap <b>PDF</b>, save it, and attach it in the chat.' : ''}</div>` +
+        show.map(i => `<div class="line" style="align-items:flex-start;"><div class="l" style="min-width:0;">
+            <div style="font-weight:800;">0${esc(String(i.to).slice(3))} · ${esc(i.kind || 'message')}${i.failed ? ' · <span style="color:#b91c1c;">failed</span>' : ''}</div>
+            <div style="font-size:.75rem;color:#6b7280;">${when(i)}${i.error ? ' · ' + esc(i.error) : ''}</div>
+            <div style="font-size:.78rem;white-space:pre-wrap;max-height:4.5em;overflow:hidden;margin-top:4px;">${esc(i.text)}</div></div>
+            <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+            <a class="tiny" style="text-align:center;text-decoration:none;" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(i.to)}?text=${encodeURIComponent(i.text)}">Open in WhatsApp</a>
+            ${i.pdf ? `<button class="tiny" onclick="outboxPdf('${esc(i.id)}')">PDF</button>` : ''}
+            ${i.failed ? `<button class="tiny" onclick="outboxDo('${esc(i.id)}','retry')">Try phone again</button>` : ''}
+            <button class="tiny" onclick="outboxDo('${esc(i.id)}','sent')">Done</button></div></div>`).join('');
+}
+async function outboxPdf(id) {
+    try {
+        const r = await outboxApi('GET', null, '?pdf=' + encodeURIComponent(id));
+        if (!r.ok) return toast('That PDF is no longer waiting.', 'err');
+        const url = URL.createObjectURL(await r.blob()); window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) { toast('Could not open the PDF.', 'err'); }
+}
+async function outboxDo(id, action) {
+    try { const j = await outboxApi('POST', { id, action }); if (!j || !j.ok) return toast('Could not update it.', 'err'); } catch (e) { return toast('Could not update it.', 'err'); }
+    toast(action === 'retry' ? 'Sent back to the phone to try again.' : 'Removed from the waiting list.');
+    loadOutbox();
 }
 async function loadTrials() {
     try { const j = await trialApi('GET'); if (j && j.ok) V.trials = j.items; } catch (e) {}
