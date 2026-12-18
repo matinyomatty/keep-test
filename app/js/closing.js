@@ -830,9 +830,10 @@ async function generatePDF() {
 // ════════════════════════════════════════════════
 function openAI() {
     openSheet('sheetAI');
+    const sw = !!(window.KeepLang && KeepLang.lang === 'sw'), L = (en, s) => sw ? s : en;
     const today = dayStr(), from = shiftDay(today, -29), mid = shiftDay(today, -14);
     const keys = Object.keys(S.days).filter(d => d >= from && d <= today);
-    if (!keys.length) { $('aiOut').innerHTML = '<div class="ai-bubble">Not enough data in the last 30 days yet. Keep selling!</div>'; return; }
+    if (!keys.length) { $('aiOut').innerHTML = '<div class="ai-bubble">' + L('Not enough data in the last 30 days yet. Keep selling!', 'Bado hakuna taarifa za kutosha za siku 30 zilizopita. Endelea kuuza!') + '</div>'; return; }
     let sales = 0, stock = 0, other = 0, saved = 0, we = 0, weN = 0, wd = 0, wdN = 0, recent = 0, older = 0;
     keys.forEach(d => {
         const x = dayFig(d);
@@ -845,29 +846,29 @@ function openAI() {
     const stockRatio = sales ? stock / sales * 100 : 0;
     const momentum = older ? (recent - older) / older * 100 : 0;
     const avgWe = weN ? we / weN : 0, avgWd = wdN ? wd / wdN : 0;
-    const advice = margin < 15 ? `🚨 <b>Low profit:</b> only <b>${margin.toFixed(1)}%</b> of sales is profit. Check expenses and supplier prices.`
-        : stockRatio > 65 ? `⚠️ <b>Heavy restocking:</b> <b>${stockRatio.toFixed(1)}%</b> of sales goes back into stock. You may be over-ordering.`
-        : momentum < -10 ? `📉 <b>Sales slowing:</b> the last 15 days are <b>${Math.abs(momentum).toFixed(1)}%</b> below the 15 before. Consider a promotion.`
-        : `🚀 <b>Healthy:</b> margin is <b>${margin.toFixed(1)}%</b>. A good time to add a fast-moving product line.`;
-    const rhythm = avgWe > avgWd * 1.3 ? 'Weekends are busiest — restock by Friday.'
-        : avgWd > avgWe * 1.3 ? 'Weekdays are your peak — keep the till fast in the mornings.'
-        : 'Steady trade all week — monthly bulk orders are safe.';
+    const advice = margin < 15 ? L(`🚨 <b>Low profit:</b> only <b>${margin.toFixed(1)}%</b> of sales is profit. Check expenses and supplier prices.`, `🚨 <b>Faida ndogo:</b> ni <b>${margin.toFixed(1)}%</b> tu ya mauzo ndiyo faida. Angalia matumizi na bei za wasambazaji.`)
+        : stockRatio > 65 ? L(`⚠️ <b>Heavy restocking:</b> <b>${stockRatio.toFixed(1)}%</b> of sales goes back into stock. You may be over-ordering.`, `⚠️ <b>Stoo nyingi mno:</b> <b>${stockRatio.toFixed(1)}%</b> ya mauzo inarudi kununua stoo. Huenda unaagiza kupita kiasi.`)
+        : momentum < -10 ? L(`📉 <b>Sales slowing:</b> the last 15 days are <b>${Math.abs(momentum).toFixed(1)}%</b> below the 15 before. Consider a promotion.`, `📉 <b>Mauzo yanashuka:</b> siku 15 za mwisho ziko chini kwa <b>${Math.abs(momentum).toFixed(1)}%</b> kuliko 15 za kabla. Fikiria kuweka ofa.`)
+        : L(`🚀 <b>Healthy:</b> margin is <b>${margin.toFixed(1)}%</b>. A good time to add a fast-moving product line.`, `🚀 <b>Hali nzuri:</b> faida ni <b>${margin.toFixed(1)}%</b> ya mauzo. Ni wakati mzuri wa kuongeza bidhaa zinazotoka haraka.`);
+    const rhythm = avgWe > avgWd * 1.3 ? L('Weekends are busiest — restock by Friday.', 'Wikendi ndiyo yenye mauzo mengi — ongeza stoo kabla ya Ijumaa.')
+        : avgWd > avgWe * 1.3 ? L('Weekdays are your peak — keep the till fast in the mornings.', 'Siku za kazi ndizo zenye mauzo mengi — hakikisha mauzo yanaenda haraka asubuhi.')
+        : L('Steady trade all week — monthly bulk orders are safe.', 'Biashara iko sawa wiki nzima — kuagiza kwa wingi kila mwezi ni salama.');
     const out = S.products.filter(p => !isService(p) && (p.stock || 0) <= 0), low = S.products.filter(p => !isService(p) && p.stock > 0 && p.stock <= (p.reorderLevel || 5));
-    const inv = (out.length ? `🚨 <b>${out.length} out of stock:</b> ${esc(out.map(p => p.name).join(', '))}<br>` : '')
-        + (low.length ? `⚠️ <b>${low.length} running low:</b> ${esc(low.map(p => p.name).join(', '))}` : '') || '✅ All stock levels are healthy.';
+    const inv = (out.length ? L(`🚨 <b>${out.length} out of stock:</b> `, `🚨 <b>Bidhaa ${out.length} ${out.length === 1 ? 'imeisha' : 'zimeisha'}:</b> `) + `${esc(out.map(p => p.name).join(', '))}<br>` : '')
+        + (low.length ? L(`⚠️ <b>${low.length} running low:</b> `, `⚠️ <b>Bidhaa ${low.length} ${low.length === 1 ? 'inakaribia' : 'zinakaribia'} kuisha:</b> `) + `${esc(low.map(p => p.name).join(', '))}` : '') || L('✅ All stock levels are healthy.', '✅ Stoo yote iko vizuri.');
     $('aiOut').innerHTML = `
         <div class="ai-bubble" style="background:#eef3ff;">${advice}</div>
-        <div class="ai-bubble"><h5>Last 30 days</h5>
-            <div class="ai-stat"><span>Sales</span><b>${fmt(sales)}</b></div>
-            <div class="ai-stat"><span>Profit margin</span><b style="color:${margin >= 20 ? 'var(--green)' : 'var(--red)'}">${margin.toFixed(1)}%</b></div>
-            <div class="ai-stat"><span>Stock-to-sales</span><b>${stockRatio.toFixed(1)}%</b></div>
-            <div class="ai-stat"><span>15-day momentum</span><b style="color:${momentum >= 0 ? 'var(--green)' : 'var(--red)'}">${momentum >= 0 ? '+' : ''}${momentum.toFixed(1)}%</b></div>
-            <div class="ai-stat"><span>Banked & saved</span><b style="color:#a16207;">${fmt(saved)}</b></div>
+        <div class="ai-bubble"><h5>${L('Last 30 days', 'Siku 30 zilizopita')}</h5>
+            <div class="ai-stat"><span>${L('Sales', 'Mauzo')}</span><b>${fmt(sales)}</b></div>
+            <div class="ai-stat"><span>${L('Profit margin', 'Asilimia ya faida')}</span><b style="color:${margin >= 20 ? 'var(--green)' : 'var(--red)'}">${margin.toFixed(1)}%</b></div>
+            <div class="ai-stat"><span>${L('Stock-to-sales', 'Stoo kwa mauzo')}</span><b>${stockRatio.toFixed(1)}%</b></div>
+            <div class="ai-stat"><span>${L('15-day momentum', 'Mwenendo wa siku 15')}</span><b style="color:${momentum >= 0 ? 'var(--green)' : 'var(--red)'}">${momentum >= 0 ? '+' : ''}${momentum.toFixed(1)}%</b></div>
+            <div class="ai-stat"><span>${L('Banked & saved', 'Benki na akiba')}</span><b style="color:#a16207;">${fmt(saved)}</b></div>
         </div>
-        <div class="ai-bubble" style="border-left-color:var(--yellow);background:#fffdf3;"><h5>Stock</h5>${inv}</div>
-        <div class="ai-bubble" style="border-left-color:var(--pos);background:#f0fdf4;"><h5>Rhythm</h5>${rhythm}
-            <div class="ai-stat" style="margin-top:6px;"><span>Average weekday</span><b>${fmt(avgWd)}</b></div>
-            <div class="ai-stat"><span>Average weekend day</span><b>${fmt(avgWe)}</b></div>
+        <div class="ai-bubble" style="border-left-color:var(--yellow);background:#fffdf3;"><h5>${L('Stock', 'Stoo')}</h5>${inv}</div>
+        <div class="ai-bubble" style="border-left-color:var(--pos);background:#f0fdf4;"><h5>${L('Rhythm', 'Mwenendo wa wiki')}</h5>${rhythm}
+            <div class="ai-stat" style="margin-top:6px;"><span>${L('Average weekday', 'Wastani wa siku ya kazi')}</span><b>${fmt(avgWd)}</b></div>
+            <div class="ai-stat"><span>${L('Average weekend day', 'Wastani wa siku ya wikendi')}</span><b>${fmt(avgWe)}</b></div>
         </div>`;
 }
 

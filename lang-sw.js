@@ -736,3 +736,10 @@ KeepLang.add({ 'Reopen': 'Fungua tena', 'undo the closing and close it again': '
 KeepLang.add({ '💰 Savings': '💰 Akiba', '⬇️ Put in': '⬇️ Weka', '⬆️ Take out': '⬆️ Toa', 'Into': 'Kwenda', 'Take money out of savings back into working money.': 'Toa pesa kutoka akiba kurudi kwenye pesa za kazi.', 'Savings holds': 'Akiba ina' });
 KeepLang.add({ 'Day report': 'Ripoti ya siku', 'Tap below, choose WhatsApp, then pick the same chat (at the top of the list).': 'Gusa hapa chini, chagua WhatsApp, kisha chagua mazungumzo yaleyale (juu kabisa ya orodha).' });
 KeepLang.add({ 'Reconnecting…': 'Inaunganisha upya…', 'reconnecting, please wait': 'inaunganisha upya, subiri kidogo', 'Keep needs a restart: close it fully and open it again.': 'Keep inahitaji kuanzishwa upya: ifunge kabisa kisha uifungue tena.' });
+
+// Dashboard: last month's closing notice
+KeepLang.add({ 'CLOSE ›': 'FUNGA ›' }, [
+  [/^((?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4}) not closed$/, (m, a) => KeepLang.tl(a) + ' haujafungwa'],
+  [/^((?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4}) closed$/, (m, a) => KeepLang.tl(a) + ' umefungwa'],
+  [/^Profit ([\d,…]+(?: TZS)?)$/, 'Faida $1'], [/^Saved ([\d,]+(?: TZS)?)$/, 'Akiba $1'],
+]);
