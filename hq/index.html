@@ -307,7 +307,7 @@
     <div class="fr">
         <div class="fg"><span class="fl">Shop code</span><input type="text" id="nCode" placeholder="e.g. mwanza-store" autocapitalize="none"></div>
         <div class="fg"><span class="fl">Business name</span><input type="text" id="nName" placeholder="e.g. Mwanza Minimart"></div>
-        <div class="fg"><span class="fl">Type of business</span><select id="nType"><option value="shop">Shop (minimarket, hardware, electronics…)</option><option value="barbershop">Barbershop / salon</option></select></div>
+        <div class="fg"><span class="fl">Type of business</span><select id="nType"><option value="shop">Shop (minimarket, hardware, electronics…)</option><option value="barbershop">Barbershop (barbers)</option><option value="salon">Salon / beauty (stylists)</option></select></div>
     </div>
     <div class="fr">
         <div class="fg"><span class="fl">Plan</span><select id="nPlan" onchange="nPlanChanged()"></select></div>
@@ -352,6 +352,7 @@
     <div class="handle"></div><div class="sheet-title" id="eTitle">Edit shop</div>
     <div class="fr">
         <div class="fg"><span class="fl">Business name</span><input type="text" id="eName"></div>
+        <div class="fg"><span class="fl">Type of business</span><select id="eType"><option value="shop">Shop (minimarket, hardware, electronics…)</option><option value="barbershop">Barbershop (barbers)</option><option value="salon">Salon / beauty (stylists)</option></select></div>
         <div class="fg"><span class="fl">Owner's name</span><input type="text" id="eOwner"></div>
     </div>
     <div class="fr">
@@ -955,7 +956,7 @@ function approveTrial(id) {
     $('nCode').value = code; $('nName').value = t.business; $('nOwner').value = t.name;
     $('nPhone').value = '0' + String(t.phone).slice(-9);
     $('nEmail').value = t.email || `${t.phone}@owners.keep.co.tz`;
-    if ($('nType')) $('nType').value = /barber|salon/i.test(t.type || '') ? 'barbershop' : 'shop';
+    if ($('nType')) $('nType').value = /salo+n|beauty|saluni|urembo|stylist/i.test((t.type || '') + ' ' + (t.business || '')) ? 'salon' : /barber|kinyozi/i.test(t.type || '') ? 'barbershop' : 'shop';
     V.trialPending = id;
     toast(t.email ? 'Check the details, then tap Create shop' : 'No email given — a placeholder is filled in; they sign in with their phone and PIN');
 }
@@ -1097,7 +1098,7 @@ async function resendPin(id) {
 function openEdit(id) {
     const t = V.tenants.find(x => x.id === id); V.editing = id;
     $('eTitle').textContent = 'Edit ' + t.name;
-    $('eName').value = t.name || ''; $('eOwner').value = t.ownerName || ''; $('ePhone').value = prettyPhone(t.ownerPhone || ''); $('eEmail').value = t.ownerEmail || '';
+    $('eName').value = t.name || ''; $('eType').value = ['barbershop', 'salon'].includes(t.type) ? t.type : 'shop'; $('eOwner').value = t.ownerName || ''; $('ePhone').value = prettyPhone(t.ownerPhone || ''); $('eEmail').value = t.ownerEmail || '';
     $('ePlan').innerHTML = planOptions((planById(t.planId || t.plan) || {}).id); $('eFee').value = t.monthlyFee || 0;
     $('eEmail').oninput = () => $('eEmailNote').classList.toggle('hidden', $('eEmail').value.trim().toLowerCase() === (t.ownerEmail || ''));
     $('eEmailNote').classList.add('hidden');
@@ -1137,6 +1138,7 @@ async function saveEdit() {
         if (t.ownerPhone && t.ownerPhone !== phone) b.delete(db.collection('logins').doc(t.ownerPhone));
         if (phone && ownerUid) b.set(db.collection('logins').doc(phone), { email, shop: id, uid: ownerUid });
         b.update(tr, {
+            type: $('eType').value || 'shop',
             name, ownerName, ownerEmail: email, ownerPhone: phone || null, ownerUid: ownerUid || null,
             planId: plan.id, plan: plan.name, monthlyFee: fee, limits: planLimits(plan), services: planServices(plan)
         });

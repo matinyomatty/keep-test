@@ -65,31 +65,54 @@
     if (window.__keepCollect && !VALS.has(body) && !VALS.has(full) && !VALS.has(body.toLowerCase())) missing.add(body);
     return null;
   }
+  // Word swap for salons: a salon says "stylist" (msusi) and "salon" (saluni) where a barbershop says
+  // "barber" (kinyozi) and "barbershop" (kinyozi). Applied after translating, in both languages.
+  let SWAP = null;
+  const EN_SALON = [[/Barbershops? ?(?:&|and|\/) ?salons?/g, 'Salon'], [/BARBERSHOPS/g, 'SALONS'], [/BARBERSHOP/g, 'SALON'], [/Barbershops/g, 'Salons'], [/barbershops/g, 'salons'],
+    [/Barbershop/g, 'Salon'], [/barbershop/g, 'salon'], [/BARBERS/g, 'STYLISTS'], [/BARBER/g, 'STYLIST'], [/Barbers/g, 'Stylists'], [/barbers/g, 'stylists'], [/Barber/g, 'Stylist'], [/barber/g, 'stylist'], [/💈/g, '💇‍♀️']];
+  const SW_PLACE = [[/Vinyozi na saluni/g, 'Saluni'], [/Kinyozi \/ saluni/g, 'Saluni'], [/Kinyozi chako/g, 'Saluni yako'], [/kinyozi chako/g, 'saluni yako'], [/VINYOZI|KINYOZI/g, 'SALUNI'], [/Vinyozi|Kinyozi/g, 'Saluni'], [/vinyozi|kinyozi/g, 'saluni']];
+  const SW_PERSON = [[/VINYOZI/g, 'WASUSI'], [/Vinyozi/g, 'Wasusi'], [/vinyozi/g, 'wasusi'], [/KINYOZI/g, 'MSUSI'], [/Kinyozi/g, 'Msusi'], [/kinyozi/g, 'msusi']];
+  const run = (s, rules) => rules.reduce((o, [re, to]) => o.replace(re, to), s);
+  function salonSwap(out, en) {
+    out = run(out, EN_SALON);
+    if (/inyozi/i.test(out)) out = run(out, /barbershop/i.test(en || '') && !/barber(?!shop)/i.test(en || '') ? SW_PLACE : SW_PERSON);
+    return out;
+  }
+  const active = () => lang === 'sw' || !!SWAP;
   function tl(s) {
-    if (lang !== 'sw' || typeof s !== 'string') return s;
-    const t = phrase(s.trim());
-    return t === null ? s : s.replace(s.trim(), t);
+    if (typeof s !== 'string') return s;
+    let out = s;
+    if (lang === 'sw') { const t = phrase(s.trim()); if (t !== null) out = s.replace(s.trim(), t); }
+    return SWAP ? SWAP(out, s) : out;
   }
 
   const ATTRS = ['placeholder', 'title', 'aria-label', 'data-label'];
   function doText(n) {
     const v = n.nodeValue;
-    if (!v || !/[A-Za-z]/.test(v)) return;
+    if (!v || !/[A-Za-z💈]/.test(v)) return;
     const p = n.parentElement;
     if (!p || p.closest(SKIP)) return;
-    const t = phrase(v.trim());
-    if (t !== null && t !== v.trim()) { n.__keepEn = n.__keepEn || v; n.nodeValue = v.replace(v.trim(), t); }
+    if (!SWAP) {
+      const t = phrase(v.trim());
+      if (t !== null && t !== v.trim()) { n.__keepEn = n.__keepEn || v; n.nodeValue = v.replace(v.trim(), t); }
+      return;
+    }
+    // Salon: start from the English we replaced (if this is still our text), translate, then swap words
+    const en = n.__keepSet === v && n.__keepEn ? n.__keepEn : v;
+    const t = lang === 'sw' ? phrase(en.trim()) : null;
+    const out = SWAP(t === null ? en.trim() : t, en);
+    if (out !== v.trim()) { n.__keepEn = en; const nv = en.replace(en.trim(), out); n.__keepSet = nv; n.nodeValue = nv; }
   }
   function doEl(el) {
     if (el.closest && el.closest('script,style,.notr,[data-notr]')) return;
     for (const a of ATTRS) {
       const v = el.getAttribute && el.getAttribute(a);
-      if (v && /[A-Za-z]/.test(v)) { const t = phrase(v.trim()); if (t !== null && t !== v) { el.__keepAttr = el.__keepAttr || {}; if (!(a in el.__keepAttr)) el.__keepAttr[a] = v; el.setAttribute(a, t); } }
+      if (v && /[A-Za-z]/.test(v)) { let t = lang === 'sw' ? phrase(v.trim()) : null; if (SWAP) t = SWAP(t === null ? v : t, (el.__keepAttr && el.__keepAttr[a]) || v); if (t !== null && t !== v) { el.__keepAttr = el.__keepAttr || {}; if (!(a in el.__keepAttr)) el.__keepAttr[a] = v; el.setAttribute(a, t); } }
     }
-    if ((el.tagName === 'INPUT') && /^(button|submit)$/i.test(el.type) && el.value) { const t = phrase(el.value); if (t !== null) el.value = t; }
+    if ((el.tagName === 'INPUT') && /^(button|submit)$/i.test(el.type) && el.value) { let t = lang === 'sw' ? phrase(el.value) : null; if (SWAP) t = SWAP(t === null ? el.value : t, el.value); if (t !== null && t !== el.value) el.value = t; }
   }
   function apply(root) {
-    if (lang !== 'sw' || !root) return;
+    if (!active() || !root) return;
     if (root.nodeType === 3) return doText(root);
     if (root.nodeType !== 1) return;
     doEl(root);
@@ -101,7 +124,7 @@
   function watch() {
     if (obs || !document.body) return;
     obs = new MutationObserver(list => {
-      if (lang !== 'sw') return;
+      if (!active()) return;
       for (const m of list) {
         if (m.type === 'characterData') doText(m.target);
         else if (m.type === 'attributes') doEl(m.target);
@@ -118,7 +141,9 @@
     location.reload();
   }
 
-  window.KeepLang = { get lang() { return lang; }, add, tl, set, apply, missing: () => [...missing].sort() };
+  // Turn salon words on or off (Keep calls this once the shop's type is known)
+  function salon(on) { const was = !!SWAP; SWAP = on ? salonSwap : null; if (on && !was && document.body) { apply(document.body); watch(); } }
+  window.KeepLang = { get lang() { return lang; }, add, tl, set, apply, salon, missing: () => [...missing].sort() };
   window.tl = tl;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

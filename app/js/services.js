@@ -4,7 +4,7 @@
 // Part of app/index.html; the parts load in order and share one global scope.
 
 const isService = p => !!(p && p.service);
-const isServiceShop = () => (S.tenantInfo || {}).type === 'barbershop' || S.products.some(isService);
+const isServiceShop = () => isBarberMode() || S.products.some(isService);
 // "Barber gets X" is set on each service. Each barber has one pay method:
 //   service — earns the "barber gets" amount of every service they do (the default)
 //   percent — earns a % of the money they bring in
@@ -249,7 +249,9 @@ async function payStaff(i) {
 // ── Barbershop till: tap a service → who did it → how they paid → done ──
 // No cart. The same sale record as the shop till, so reports, cash-up and
 // staff pay all keep working.
-const isBarberMode = () => (S.tenantInfo || {}).type === 'barbershop';
+// Barbershops and salons share the service screens; a salon says "stylist" where a barbershop says "barber".
+const isBarberMode = () => ['barbershop', 'salon'].includes((S.tenantInfo || {}).type);
+const isSalon = () => (S.tenantInfo || {}).type === 'salon';
 
 function renderBarberList(list) {
     const row = p => {

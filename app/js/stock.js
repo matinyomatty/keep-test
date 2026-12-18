@@ -90,7 +90,7 @@ function openItem(id) {
     $('itemReorder').value = p ? (p.reorderLevel ?? 5) : '';
     $('itemBarcode').value = p ? (p.barcode || '') : '';
     $('itemExpiry').value = p ? (p.expiry || '') : '';
-    $('itemService').checked = p ? isService(p) : (S.tenantInfo || {}).type === 'barbershop';
+    $('itemService').checked = p ? isService(p) : isBarberMode();
     $('itemStaffPay').value = p && p.staffPay ? p.staffPay : '';
     serviceChanged();
     $('itemUnit').innerHTML = UNITS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');

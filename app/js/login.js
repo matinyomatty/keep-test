@@ -275,6 +275,7 @@ auth.onAuthStateChanged(async user => {
             if (inv && inv.exists) { stopListeners(); await auth.signOut(); location.replace('../?setup=' + st.inviteCode); return; }
         }
         S.tenantInfo = tSnap.data();
+        if (KeepLang.salon) KeepLang.salon(S.tenantInfo.type === 'salon');   // salons say "stylist", not "barber"
         S.me = { uid: user.uid, email: user.email, loginId: st.loginId || '', name: st.name || 'Staff', role: st.role === 'admin' ? 'admin' : 'cashier' };
         rememberUser(S.pendingLoginId || st.loginId || user.email, S.me.name, S.tenantInfo.name || S.tenant);
         if (!isSellerEmail(user.email || '') && S.tenantInfo.name && user.displayName !== S.tenantInfo.name && user.updateProfile) user.updateProfile({ displayName: S.tenantInfo.name }).catch(() => {});
@@ -394,6 +395,7 @@ function startListeners() {
     let outGen = null;   // "Sign out all tills": the owner raises settings.signOutGen; every other till signs out
     L(tRef(), s => {
         S.tenantInfo = s.data() || {};
+        if (KeepLang.salon) KeepLang.salon(S.tenantInfo.type === 'salon');
         if (isAdmin() && !S.helloSent) { S.helloSent = true; setTimeout(sayHello, 3000); }
         const g = Number((S.tenantInfo.settings || {}).signOutGen) || 0;
         if (outGen === null || s.metadata.hasPendingWrites) outGen = g;
