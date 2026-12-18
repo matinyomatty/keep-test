@@ -743,3 +743,10 @@ KeepLang.add({ 'CLOSE ›': 'FUNGA ›' }, [
   [/^((?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4}) closed$/, (m, a) => KeepLang.tl(a) + ' umefungwa'],
   [/^Profit ([\d,…]+(?: TZS)?)$/, 'Faida $1'], [/^Saved ([\d,]+(?: TZS)?)$/, 'Akiba $1'],
 ]);
+
+// Settings: owner renames the shop
+KeepLang.add({
+  'Shows on the app, receipts, reports and WhatsApp messages.': 'Linaonekana kwenye app, risiti, ripoti na ujumbe wa WhatsApp.',
+  'Shop name and receipts': 'Jina la duka na risiti',
+  'The shop name needs 2 to 60 letters.': 'Jina la duka linahitaji herufi 2 hadi 60.',
+}, [[/^Shop details saved — new name: (.+)$/, 'Taarifa za duka zimehifadhiwa — jina jipya: $1']]);

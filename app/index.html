@@ -871,7 +871,8 @@
                 <button type="button" class="btn" style="background:var(--red);color:#fff;width:100%;" onclick="signOutAllTills()">🔒 Sign out all tills now</button>
             </div>
             <div class="tm-box">
-                <div class="tm-box-title">🧾 On customer receipts</div>
+                <div class="tm-box-title">🏪 Shop name and receipts</div>
+                <div class="field-group"><span class="field-label">Shop name</span><input type="text" id="setShopName" maxlength="60" placeholder="e.g. Mama Asha Shop"><div class="hint gray" style="margin-top:4px;">Shows on the app, receipts, reports and WhatsApp messages.</div></div>
                 <label class="check" style="padding-top:0;margin-bottom:10px;"><input type="checkbox" id="setAskReceipt" onchange="setAskReceipt(this)"><span>Ask to send a receipt after every sale</span></label>
                 <div class="field-group"><span class="field-label">Shop logo</span>
                     <div id="logoBox" style="text-align:center;"></div>

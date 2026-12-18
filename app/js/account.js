@@ -231,6 +231,7 @@ function openTeam() {
     loadCashStats().then(() => { if ($('sheetTeam').classList.contains('active') && S.renderStaff) S.renderStaff(); });
     const st = S.tenantInfo.settings || {};
     $('setTarget').value = st.dailyTarget || ''; $('setWa').value = st.whatsapp ? prettyPhone(st.whatsapp) : ''; $('setHours').value = st.hours || ''; $('setWaLang').value = st.waLang === 'en' ? 'en' : 'sw';
+    if ($('setShopName')) $('setShopName').value = S.tenantInfo.name || '';
     $('setPhone').value = st.phone ? prettyPhone(st.phone) : ''; $('setAddr').value = st.address || ''; $('setFooter').value = st.footer || ''; $('setPaper').value = String(st.paperWidth || 80); renderLogoBox();
     if ($('setAskReceipt')) $('setAskReceipt').checked = st.askReceipt !== false;
     renderWaFormats(); $('setMaxDisc').value = st.maxDiscount ?? 10; $('setCredit').checked = !!st.cashierCredit; $('setReturns').checked = !!st.cashierReturns; $('setManual').checked = !!st.cashierManual; $('setCloseDay').checked = !!st.cashierCloseDay; $('setExpenses').checked = !!st.cashierExpenses;
@@ -502,7 +503,15 @@ function saveSettings() {
     const upd = { 'settings.dailyTarget': num($('setTarget').value), 'settings.whatsapp': normPhone(wa),
         'settings.hours': $('setHours').value.trim().slice(0, 80), 'settings.waLang': $('setWaLang').value === 'en' ? 'en' : 'sw',
         'settings.phone': normPhone($('setPhone').value), 'settings.address': $('setAddr').value.trim(), 'settings.footer': $('setFooter').value.trim(), 'settings.paperWidth': Number($('setPaper').value) || 80 };
-    tRef().update(upd).then(() => toast('✅ Shop details saved')).catch(e => toast('⚠️ ' + friendlyErr(e), 'err'));
+    const nm = ($('setShopName') ? $('setShopName').value : '').replace(/\s+/g, ' ').trim();
+    if ($('setShopName')) {
+        if (nm.length < 2 || nm.length > 60) return toast('⚠️ The shop name needs 2 to 60 letters.', 'err');
+        if (nm !== (S.tenantInfo.name || '')) upd.name = nm;
+    }
+    tRef().update(upd).then(() => {
+        if (upd.name) { S.tenantInfo.name = upd.name; renderShopName(); try { const u = firebase.auth().currentUser; if (u && u.updateProfile && !isSellerEmail(u.email || '')) u.updateProfile({ displayName: upd.name }).catch(() => {}); } catch (e) {} }
+        toast(upd.name ? '✅ Shop details saved — new name: ' + upd.name : '✅ Shop details saved');
+    }).catch(e => toast('⚠️ ' + friendlyErr(e), 'err'));
 }
 
 // ════════════════════════════════════════════════
