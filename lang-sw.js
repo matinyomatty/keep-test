@@ -750,3 +750,6 @@ KeepLang.add({
   'Shop name and receipts': 'Jina la duka na risiti',
   'The shop name needs 2 to 60 letters.': 'Jina la duka linahitaji herufi 2 hadi 60.',
 }, [[/^Shop details saved — new name: (.+)$/, 'Taarifa za duka zimehifadhiwa — jina jipya: $1']]);
+
+// Homepage: business kinds
+KeepLang.add({ 'Barbershops': 'Vinyozi', 'Beauty salons & cosmetics': 'Saluni za urembo na vipodozi', 'Barbershop': 'Kinyozi', 'Beauty salon & cosmetics': 'Saluni ya urembo na vipodozi' });
